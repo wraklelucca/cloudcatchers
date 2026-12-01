@@ -1,3 +1,61 @@
 # Cloud Snatchers
 
-A Roblox game about sky islands, cute cloud creatures called Puffs, and snatching them from other players.
+A Roblox game about floating sky islands, cute cloud creatures called **Puffs**, and snatching them from other players.
+
+## How to play
+
+- Every player gets their own sky island with 10 pads for Puffs.
+- Puffs earn coins every second. Rarer Puffs earn more.
+- Hatch eggs on your island to get new Puffs: Cloud Egg (50), Sky Egg (750), Star Egg (8000).
+- Walk across the bridges to other islands, hold **E** on a Puff to snatch it, and run home. You're slower while carrying it.
+- Everyone has a **Bonk Bat**. Bonk a thief and they drop the Puff, which flies back home. Bonk them off the edge for extra fun.
+- Press the **Lock** button on your island for a 30 second shield that stops snatching (60 second recharge).
+- Hold **F** on your own Puff to sell it for coins.
+
+| Puff | Rarity | Coins per second |
+| --- | --- | --- |
+| Fluff Puff | Common | 1 |
+| Sunny Puff | Uncommon | 4 |
+| Bubble Puff | Rare | 12 |
+| Storm Puff | Epic | 35 |
+| Rainbow Puff | Legendary | 100 |
+| Golden Puff | Mythic | 300 |
+
+## Open it in Roblox Studio (easy way)
+
+1. Download `CloudSnatchers.rbxlx` from this repository.
+2. Double-click it, or in Roblox Studio use **File > Open from File**.
+3. Press **Play** to test. To test stealing, use **Test > Clients and Servers** with 2 players.
+
+The whole world is built by scripts when the game starts, so the place looks empty in edit mode. That's normal.
+
+### Saving progress
+
+Saving uses DataStores. It only works after you publish the game (**File > Publish to Roblox**) and turn on **Game Settings > Security > Enable Studio Access to API Services**. Until then the game works but shows "Progress won't save".
+
+## Changing the game
+
+All the numbers (prices, Puff incomes, egg odds, speeds, shield time) are in `src/shared/Config.luau`. Change them there.
+
+After editing files in `src/`, rebuild the place file:
+
+```
+python3 tools/build_place.py
+```
+
+If you use [Rojo](https://rojo.space), `default.project.json` maps the same folders and you can sync live into Studio instead.
+
+## Code layout
+
+| File | What it does |
+| --- | --- |
+| `src/shared/Config.luau` | All game settings |
+| `src/server/Main.server.luau` | Starts everything, handles players joining and leaving |
+| `src/server/Services/WorldService.luau` | Builds the hub, islands, bridges and sky |
+| `src/server/Services/PuffService.luau` | Puff models, hatching, selling, coins per second |
+| `src/server/Services/StealService.luau` | Snatching, carrying, the island shield |
+| `src/server/Services/BonkService.luau` | The Bonk Bat |
+| `src/server/Services/DataService.luau` | Saving and loading |
+| `src/client/Client.client.luau` | Pop-up messages, which prompts you see, Puff bobbing |
+
+The server checks every action (snatching, hatching, selling, bonking), so cheaters can't steal from far away or spawn coins.

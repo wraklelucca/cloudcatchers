@@ -1,0 +1,164 @@
+-- Runs on each player's own device: shows the right prompts to the right
+-- people, pop-up messages, and makes Puffs bob gently.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+------------------------------------------------------------------
+-- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
+--    (The server still checks everything, this is only what you see.)
+------------------------------------------------------------------
+local function refreshPrompt(prompt: ProximityPrompt)
+	local audience = prompt:GetAttribute("Audience")
+	if audience == nil then
+		return
+	end
+	local ownerId = prompt:GetAttribute("OwnerId") or 0
+	local enabled = false
+	if audience == "Owner" then
+		enabled = ownerId == player.UserId
+	elseif audience == "Others" then
+		enabled = ownerId ~= 0 and ownerId ~= player.UserId and not prompt:GetAttribute("Locked")
+	end
+	prompt.Enabled = enabled
+end
+
+local function watch(instance: Instance)
+	if instance:IsA("ProximityPrompt") then
+		refreshPrompt(instance)
+		instance.AttributeChanged:Connect(function()
+			refreshPrompt(instance)
+		end)
+	end
+end
+
+for _, descendant in Workspace:GetDescendants() do
+	watch(descendant)
+end
+Workspace.DescendantAdded:Connect(watch)
+
+------------------------------------------------------------------
+-- 2. Pop-up messages from the server
+------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "CloudSnatchersHUD"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local holder = Instance.new("Frame")
+holder.AnchorPoint = Vector2.new(0.5, 0)
+holder.Position = UDim2.new(0.5, 0, 0, 70)
+holder.Size = UDim2.new(0.6, 0, 0.5, 0)
+holder.BackgroundTransparency = 1
+holder.Parent = gui
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = holder
+
+local MAX_MESSAGES = 4
+local messageCount = 0
+
+local function showMessage(text: string, color: Color3?)
+	messageCount += 1
+
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = messageCount
+	label.Size = UDim2.new(1, 0, 0, 38)
+	label.BackgroundColor3 = Color3.fromRGB(30, 40, 75)
+	label.BackgroundTransparency = 0.2
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color or Color3.new(1, 1, 1)
+	label.Text = text
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = label
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.PaddingTop = UDim.new(0, 4)
+	padding.PaddingBottom = UDim.new(0, 4)
+	padding.Parent = label
+
+	local maxSize = Instance.new("UITextSizeConstraint")
+	maxSize.MaxTextSize = 26
+	maxSize.Parent = label
+
+	label.Parent = holder
+
+	-- Keep only the newest few messages.
+	local labels = {}
+	for _, child in holder:GetChildren() do
+		if child:IsA("TextLabel") then
+			table.insert(labels, child)
+		end
+	end
+	table.sort(labels, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 1, #labels - MAX_MESSAGES do
+		labels[i]:Destroy()
+	end
+
+	task.delay(4, function()
+		if label.Parent then
+			local fade =
+				TweenService:Create(label, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 })
+			fade:Play()
+			fade.Completed:Wait()
+			label:Destroy()
+		end
+	end)
+end
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+remotes:WaitForChild("Notify").OnClientEvent:Connect(showMessage)
+
+------------------------------------------------------------------
+-- 3. Puffs bob up and down (only on your screen, so it costs no network)
+------------------------------------------------------------------
+local bobbing = {} -- [Model] = { base = CFrame, phase = number }
+
+local function trackPuff(instance: Instance)
+	if
+		instance:IsA("Model")
+		and instance:GetAttribute("PuffId")
+		and instance.Parent
+		and instance.Parent.Name == "Puffs"
+	then
+		local body = instance:WaitForChild("Body", 5)
+		if body and body:IsA("BasePart") and body.Anchored then
+			bobbing[instance] = { base = instance:GetPivot(), phase = math.random() * math.pi * 2 }
+		end
+	end
+end
+
+local world = Workspace:WaitForChild("World")
+for _, descendant in world:GetDescendants() do
+	task.spawn(trackPuff, descendant)
+end
+world.DescendantAdded:Connect(function(instance)
+	task.spawn(trackPuff, instance)
+end)
+
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for model, info in bobbing do
+		if model.Parent and model.Parent.Name == "Puffs" then
+			local height = math.sin(t * 2 + info.phase) * 0.4
+			model:PivotTo(info.base * CFrame.new(0, height, 0) * CFrame.Angles(0, math.sin(t + info.phase) * 0.15, 0))
+		else
+			bobbing[model] = nil
+		end
+	end
+end)

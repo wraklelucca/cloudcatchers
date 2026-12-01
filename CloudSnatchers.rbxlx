@@ -1,0 +1,1739 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX00000003"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000004"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000002"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers game settings.
+-- Change the numbers here to tune the game. No other file needs to change.
+
+local Config = {}
+
+-- World
+Config.MaxIslands = 8
+Config.SlotsPerIsland = 10
+Config.SkyHeight = 150 -- how high the islands float
+Config.HubRadius = 30 -- size of the middle island
+Config.IslandRadius = 40 -- size of each player island
+Config.IslandDistance = 150 -- distance from the middle to each island
+
+-- Economy
+Config.StartingCoins = 50
+Config.StarterPuff = "Fluff"
+Config.SellMultiplier = 20 -- a Puff sells for (income per second x this)
+
+-- Movement
+Config.NormalWalkSpeed = 16
+Config.CarryWalkSpeed = 11 -- thieves are slower while carrying a Puff
+
+-- Bonk Bat
+Config.BonkRange = 10
+Config.BonkCooldown = 0.8
+Config.BonkPush = 75
+Config.BonkStunTime = 1.2
+
+-- Island lock
+Config.LockDuration = 30
+Config.LockCooldown = 60
+
+-- Saving
+Config.DataStoreName = "CloudSnatchers_v1"
+Config.AutosaveSeconds = 60
+
+Config.RarityColors = {
+	Common = Color3.fromRGB(220, 220, 220),
+	Uncommon = Color3.fromRGB(120, 230, 120),
+	Rare = Color3.fromRGB(90, 170, 255),
+	Epic = Color3.fromRGB(190, 110, 255),
+	Legendary = Color3.fromRGB(255, 170, 60),
+	Mythic = Color3.fromRGB(255, 80, 120),
+}
+
+-- Every kind of Puff. income = coins per second.
+Config.Puffs = {
+	Fluff = {
+		name = "Fluff Puff",
+		rarity = "Common",
+		income = 1,
+		size = 3,
+		color = Color3.fromRGB(250, 250, 255),
+	},
+	Sunny = {
+		name = "Sunny Puff",
+		rarity = "Uncommon",
+		income = 4,
+		size = 3.2,
+		color = Color3.fromRGB(255, 220, 90),
+	},
+	Bubble = {
+		name = "Bubble Puff",
+		rarity = "Rare",
+		income = 12,
+		size = 3.4,
+		color = Color3.fromRGB(255, 150, 210),
+	},
+	Storm = {
+		name = "Storm Puff",
+		rarity = "Epic",
+		income = 35,
+		size = 3.8,
+		color = Color3.fromRGB(110, 90, 170),
+		sparkle = Color3.fromRGB(180, 230, 255),
+	},
+	Rainbow = {
+		name = "Rainbow Puff",
+		rarity = "Legendary",
+		income = 100,
+		size = 4.2,
+		color = Color3.fromRGB(120, 220, 255),
+		sparkle = Color3.fromRGB(255, 120, 200),
+	},
+	Golden = {
+		name = "Golden Puff",
+		rarity = "Mythic",
+		income = 300,
+		size = 4.6,
+		color = Color3.fromRGB(255, 200, 40),
+		sparkle = Color3.fromRGB(255, 255, 150),
+		material = Enum.Material.Neon,
+	},
+}
+
+-- Eggs you can hatch. odds are weights: bigger number = more likely.
+Config.Eggs = {
+	{
+		id = "Cloud",
+		name = "Cloud Egg",
+		price = 50,
+		color = Color3.fromRGB(235, 245, 255),
+		odds = { Fluff = 70, Sunny = 25, Bubble = 5 },
+	},
+	{
+		id = "Sky",
+		name = "Sky Egg",
+		price = 750,
+		color = Color3.fromRGB(130, 200, 255),
+		odds = { Sunny = 50, Bubble = 35, Storm = 12, Rainbow = 3 },
+	},
+	{
+		id = "Star",
+		name = "Star Egg",
+		price = 8000,
+		color = Color3.fromRGB(255, 215, 90),
+		odds = { Bubble = 40, Storm = 40, Rainbow = 17, Golden = 3 },
+	},
+}
+
+function Config.GetEgg(id: string)
+	for _, egg in Config.Eggs do
+		if egg.id == id then
+			return egg
+		end
+	end
+	return nil
+end
+
+return Config
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000C"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000005"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
+-- players joining, respawning and leaving.
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Services = script.Parent:WaitForChild("Services")
+
+local Data = require(Services:WaitForChild("DataService"))
+local World = require(Services:WaitForChild("WorldService"))
+local Puffs = require(Services:WaitForChild("PuffService"))
+local Steal = require(Services:WaitForChild("StealService"))
+local Bonk = require(Services:WaitForChild("BonkService"))
+
+-- We spawn characters ourselves, after the player's island is ready.
+Players.CharacterAutoLoads = false
+
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local notifyEvent = Instance.new("RemoteEvent")
+notifyEvent.Name = "Notify"
+notifyEvent.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+local ctx = {
+	Data = Data,
+	World = World,
+	Puffs = Puffs,
+	Steal = Steal,
+	Bonk = Bonk,
+}
+
+function ctx.Notify(player: Player, text: string, color: Color3?)
+	if player.Parent == Players then
+		notifyEvent:FireClient(player, text, color)
+	end
+end
+
+Data.Init(ctx)
+World.Init(ctx)
+Puffs.Init(ctx)
+Steal.Init(ctx)
+Bonk.Init(ctx)
+Data.StartAutosave()
+
+local function spawnCharacter(player: Player)
+	if player.Parent == Players then
+		player:LoadCharacter()
+	end
+end
+
+local function onCharacterAdded(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	humanoid.Died:Connect(function()
+		task.wait(3)
+		spawnCharacter(player)
+	end)
+	Bonk.HookCharacter(player)
+end
+
+local function onPlayerAdded(player: Player)
+	local _, willSave = Data.Load(player)
+	if player.Parent ~= Players then
+		Data.Release(player)
+		return
+	end
+	Data.CreateLeaderstats(player)
+
+	local island = World.Claim(player)
+	if island then
+		player.RespawnLocation = island.spawn
+		Puffs.LoadPlayer(player)
+	end
+
+	player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	spawnCharacter(player)
+
+	task.wait(2)
+	if island then
+		ctx.Notify(player, "Welcome to Cloud Snatchers! Your Puffs make coins every second.")
+		ctx.Notify(player, "Hatch eggs on your island, then snatch Puffs from other islands!")
+	else
+		ctx.Notify(player, "All islands are taken right now. You can explore from the middle.")
+	end
+	if not willSave then
+		ctx.Notify(player, "Progress won't save on this server.", Color3.fromRGB(255, 170, 90))
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	Steal.OnPlayerRemoving(player)
+	Bonk.OnPlayerRemoving(player)
+	Puffs.UnloadPlayer(player)
+	World.Release(player)
+	Data.Save(player)
+	Data.Release(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+game:BindToClose(function()
+	Data.SaveAll()
+end)
+
+-- Every prompt in the game goes through here. The prompt's attributes were set
+-- by the server, and each service double-checks the request.
+ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
+	local kind = prompt:GetAttribute("Kind")
+	local ownerId = prompt:GetAttribute("OwnerId")
+	local isOwner = ownerId == player.UserId
+
+	if kind == "Hatch" and isOwner then
+		Puffs.Hatch(player, prompt:GetAttribute("EggId"))
+	elseif kind == "Lock" and isOwner then
+		Steal.TryLock(player)
+	elseif kind == "Sell" and isOwner then
+		Puffs.Sell(player, prompt:GetAttribute("Slot"))
+	elseif kind == "Snatch" and not isOwner then
+		local owner = Players:GetPlayerByUserId(ownerId)
+		if owner then
+			Steal.TrySnatch(player, owner, prompt:GetAttribute("Slot"))
+		end
+	end
+end)
+
+-- Falling off the sky means you respawn on your island.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if humanoid and root and humanoid.Health > 0 and root.Position.Y < Config.SkyHeight - 100 then
+				humanoid.Health = 0
+			end
+		end
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000B"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
+-- and if they were carrying a Puff, they drop it and it flies home.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPack = game:GetService("StarterPack")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local BonkService = {}
+
+local ctx
+local lastSwing = {} -- [Player] = time of last swing
+
+local TOOL_NAME = "Bonk Bat"
+local REST_GRIP = CFrame.new(0, -1.6, 0)
+local SWING_GRIP = CFrame.new(0, -1.6, 0) * CFrame.Angles(math.rad(-80), 0, 0)
+
+local function getAlive(player: Player)
+	local character = player.Character
+	if not character then
+		return nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+local function buildBat()
+	local tool = Instance.new("Tool")
+	tool.Name = TOOL_NAME
+	tool.CanBeDropped = false
+	tool.ToolTip = "Bonk thieves off your island!"
+	tool.Grip = REST_GRIP
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.7, 4.5, 0.7)
+	handle.Color = Color3.fromRGB(255, 150, 200)
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	-- A big soft cloud on the end of the bat
+	local tip = Instance.new("Part")
+	tip.Name = "CloudTip"
+	tip.Shape = Enum.PartType.Ball
+	tip.Size = Vector3.one * 2.4
+	tip.Color = Color3.fromRGB(250, 250, 255)
+	tip.Material = Enum.Material.SmoothPlastic
+	tip.CanCollide = false
+	tip.Massless = true
+	tip.CFrame = handle.CFrame * CFrame.new(0, 2.4, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = tip
+	weld.Parent = tip
+	tip.Parent = tool
+
+	tool.Parent = StarterPack
+end
+
+local function knockBack(attacker: Player, attackerRoot: BasePart, target: Player)
+	local _, humanoid, root = getAlive(target)
+	if not humanoid then
+		return
+	end
+
+	local direction = root.Position - attackerRoot.Position
+	direction = Vector3.new(direction.X, 0, direction.Z)
+	if direction.Magnitude < 0.1 then
+		direction = attackerRoot.CFrame.LookVector
+	end
+	direction = direction.Unit
+
+	humanoid.PlatformStand = true
+	local push = Instance.new("BodyVelocity")
+	push.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+	push.Velocity = direction * Config.BonkPush + Vector3.new(0, 35, 0)
+	push.Parent = root
+	Debris:AddItem(push, 0.2)
+
+	task.delay(Config.BonkStunTime, function()
+		if humanoid.Parent then
+			humanoid.PlatformStand = false
+		end
+	end)
+
+	ctx.Steal.OnBonked(target)
+	ctx.Notify(target, "BONK! " .. attacker.DisplayName .. " got you!", Color3.fromRGB(255, 170, 90))
+end
+
+local function onSwing(player: Player, tool: Tool)
+	local now = os.clock()
+	if now - (lastSwing[player] or 0) < Config.BonkCooldown then
+		return
+	end
+	local character, _, root = getAlive(player)
+	if not character or tool.Parent ~= character then
+		return
+	end
+	lastSwing[player] = now
+
+	tool.Grip = SWING_GRIP
+	task.delay(0.18, function()
+		tool.Grip = REST_GRIP
+	end)
+
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			local otherCharacter, _, otherRoot = getAlive(other)
+			if otherCharacter then
+				local offset = otherRoot.Position - root.Position
+				local distance = offset.Magnitude
+				local inFront = distance < 3 or offset.Unit:Dot(root.CFrame.LookVector) > 0.25
+				if distance <= Config.BonkRange and inFront then
+					knockBack(player, root, other)
+				end
+			end
+		end
+	end
+end
+
+-- Call after each respawn: connect the bat the player just got.
+function BonkService.HookCharacter(player: Player)
+	local backpack = player:WaitForChild("Backpack", 5)
+	local tool = backpack and backpack:WaitForChild(TOOL_NAME, 5)
+	if tool and tool:IsA("Tool") and not tool:GetAttribute("Hooked") then
+		tool:SetAttribute("Hooked", true)
+		tool.Activated:Connect(function()
+			onSwing(player, tool)
+		end)
+	end
+end
+
+function BonkService.OnPlayerRemoving(player: Player)
+	lastSwing[player] = nil
+end
+
+function BonkService.Init(context)
+	ctx = context
+	buildBat()
+end
+
+return BonkService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Loads and saves each player's coins and Puffs.
+-- In Roblox Studio, saving only works after you publish the game and turn on
+-- "Enable Studio Access to API Services" in Game Settings > Security.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local DataService = {}
+
+local profiles = {} -- [Player] = data table
+local canSave = {} -- [Player] = true only if loading worked, so we never overwrite good data with defaults
+local store = nil
+
+local function defaultData()
+	return {
+		version = 1,
+		coins = Config.StartingCoins,
+		steals = 0,
+		puffs = { { slot = 1, id = Config.StarterPuff } },
+	}
+end
+
+local function keyFor(player: Player)
+	return "player_" .. player.UserId
+end
+
+-- Try something up to 3 times, waiting a bit longer each time.
+local function withRetries(label: string, fn)
+	for attempt = 1, 3 do
+		local ok, result = pcall(fn)
+		if ok then
+			return true, result
+		end
+		warn(string.format("[Data] %s failed (try %d): %s", label, attempt, tostring(result)))
+		if attempt < 3 then
+			task.wait(attempt)
+		end
+	end
+	return false, nil
+end
+
+function DataService.Init(_ctx)
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Data] DataStores are not available, progress will not save: " .. tostring(result))
+	end
+end
+
+-- Returns the player's data and whether it will be saved.
+function DataService.Load(player: Player)
+	local data = nil
+	local loaded = false
+
+	if store then
+		local ok, saved = withRetries("Load " .. player.Name, function()
+			return store:GetAsync(keyFor(player))
+		end)
+		if ok then
+			loaded = true
+			if type(saved) == "table" then
+				data = saved
+			end
+		end
+	end
+
+	data = data or defaultData()
+
+	-- Fill in anything missing (for example after adding new fields in an update).
+	for key, value in defaultData() do
+		if data[key] == nil then
+			data[key] = value
+		end
+	end
+	if type(data.puffs) ~= "table" then
+		data.puffs = {}
+	end
+
+	profiles[player] = data
+	canSave[player] = loaded
+	return data, loaded
+end
+
+function DataService.Get(player: Player)
+	return profiles[player]
+end
+
+function DataService.Save(player: Player)
+	local data = profiles[player]
+	if not data or not store or not canSave[player] then
+		return
+	end
+	withRetries("Save " .. player.Name, function()
+		store:SetAsync(keyFor(player), data)
+	end)
+end
+
+function DataService.Release(player: Player)
+	profiles[player] = nil
+	canSave[player] = nil
+end
+
+local function setStat(player: Player, statName: string, value: number)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local stat = leaderstats and leaderstats:FindFirstChild(statName)
+	if stat then
+		stat.Value = value
+	end
+end
+
+function DataService.AddCoins(player: Player, amount: number)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	data.coins = math.max(0, math.floor(data.coins + amount))
+	setStat(player, "Coins", data.coins)
+end
+
+function DataService.AddSteal(player: Player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	data.steals += 1
+	setStat(player, "Steals", data.steals)
+end
+
+function DataService.CreateLeaderstats(player: Player)
+	local data = profiles[player]
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Value = data and data.coins or 0
+	coins.Parent = leaderstats
+
+	local steals = Instance.new("IntValue")
+	steals.Name = "Steals"
+	steals.Value = data and data.steals or 0
+	steals.Parent = leaderstats
+
+	leaderstats.Parent = player
+end
+
+function DataService.StartAutosave()
+	task.spawn(function()
+		while true do
+			task.wait(Config.AutosaveSeconds)
+			for _, player in Players:GetPlayers() do
+				task.spawn(DataService.Save, player)
+			end
+		end
+	end)
+end
+
+-- Called when the server shuts down: save everyone at the same time.
+function DataService.SaveAll()
+	local pending = 0
+	for _, player in Players:GetPlayers() do
+		pending += 1
+		task.spawn(function()
+			DataService.Save(player)
+			pending -= 1
+		end)
+	end
+	local started = os.clock()
+	while pending > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
+end
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
+-- selling, and paying out coins every second.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local PuffService = {}
+
+local ctx
+local placed = {} -- [Player] = { [slot] = Model } for Puffs sitting on a pad
+local random = Random.new()
+
+local function findEntry(data, slot: number)
+	for index, entry in data.puffs do
+		if entry.slot == slot then
+			return index, entry
+		end
+	end
+	return nil, nil
+end
+
+local function weldTo(base: BasePart, part: BasePart)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = base
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+local function addLabel(parent: Instance, text: string, color: Color3, positionY: number)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 0.5)
+	label.Position = UDim2.fromScale(0, positionY)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.Parent = parent
+end
+
+function PuffService.CreateModel(id: string)
+	local info = Config.Puffs[id]
+	local size = info.size
+	local material = info.material or Enum.Material.SmoothPlastic
+
+	local model = Instance.new("Model")
+	model.Name = info.name
+	model:SetAttribute("PuffId", id)
+
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Shape = Enum.PartType.Ball
+	body.Size = Vector3.one * size
+	body.Color = info.color
+	body.Material = material
+	body.Anchored = true
+	body.CanCollide = false
+	body.Massless = true
+	body.TopSurface = Enum.SurfaceType.Smooth
+	body.BottomSurface = Enum.SurfaceType.Smooth
+	body.Parent = model
+	model.PrimaryPart = body
+
+	local function addBall(name: string, ballSize: number, color: Color3, offset: CFrame, ballMaterial: Enum.Material?)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.one * ballSize
+		part.Color = color
+		part.Material = ballMaterial or Enum.Material.SmoothPlastic
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CFrame = body.CFrame * offset
+		weldTo(body, part)
+		part.Parent = model
+	end
+
+	-- Fluffy cloud sides
+	addBall("FluffLeft", size * 0.7, info.color, CFrame.new(-size * 0.45, -size * 0.15, 0.1), material)
+	addBall("FluffRight", size * 0.7, info.color, CFrame.new(size * 0.45, -size * 0.15, 0.1), material)
+	-- Face (the front is local -Z)
+	local black = Color3.fromRGB(25, 25, 35)
+	local pink = Color3.fromRGB(255, 150, 170)
+	addBall("EyeLeft", size * 0.18, black, CFrame.new(-size * 0.17, size * 0.1, -size * 0.45))
+	addBall("EyeRight", size * 0.18, black, CFrame.new(size * 0.17, size * 0.1, -size * 0.45))
+	addBall("CheekLeft", size * 0.14, pink, CFrame.new(-size * 0.3, -size * 0.07, -size * 0.4))
+	addBall("CheekRight", size * 0.14, pink, CFrame.new(size * 0.3, -size * 0.07, -size * 0.4))
+
+	if info.sparkle then
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(info.sparkle)
+		sparkles.LightEmission = 1
+		sparkles.Rate = 8
+		sparkles.Lifetime = NumberRange.new(0.8, 1.4)
+		sparkles.Speed = NumberRange.new(1, 3)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new(0.35, 0)
+		sparkles.Parent = body
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(170, 46)
+	gui.StudsOffset = Vector3.new(0, size / 2 + 1.6, 0)
+	gui.MaxDistance = 70
+	gui.LightInfluence = 0
+	gui.Parent = body
+	addLabel(gui, info.name, Config.RarityColors[info.rarity], 0)
+	addLabel(gui, "+" .. info.income .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
+
+	local snatch = Instance.new("ProximityPrompt")
+	snatch.ActionText = "Snatch!"
+	snatch.ObjectText = info.name
+	snatch.HoldDuration = 1
+	snatch.KeyboardKeyCode = Enum.KeyCode.E
+	snatch.MaxActivationDistance = 9
+	snatch.RequiresLineOfSight = false
+	snatch:SetAttribute("Kind", "Snatch")
+	snatch:SetAttribute("Audience", "Others")
+	snatch:SetAttribute("OwnerId", 0)
+	snatch.Parent = body
+
+	local sell = Instance.new("ProximityPrompt")
+	sell.ActionText = "Sell (+" .. info.income * Config.SellMultiplier .. ")"
+	sell.ObjectText = info.name
+	sell.HoldDuration = 1
+	sell.KeyboardKeyCode = Enum.KeyCode.F
+	sell.GamepadKeyCode = Enum.KeyCode.ButtonY
+	sell.MaxActivationDistance = 9
+	sell.RequiresLineOfSight = false
+	sell:SetAttribute("Kind", "Sell")
+	sell:SetAttribute("Audience", "Owner")
+	sell:SetAttribute("OwnerId", 0)
+	sell.Parent = body
+
+	return model
+end
+
+local function setPromptAttribute(model: Model, name: string, value: any)
+	for _, child in model.PrimaryPart:GetChildren() do
+		if child:IsA("ProximityPrompt") then
+			child:SetAttribute(name, value)
+		end
+	end
+end
+
+-- Puts a Puff model on one of the player's pads.
+function PuffService.Place(player: Player, slot: number, id: string)
+	local island = ctx.World.GetIsland(player)
+	local info = Config.Puffs[id]
+	if not island or not info or not island.slots[slot] then
+		return nil
+	end
+
+	local model = PuffService.CreateModel(id)
+	model:PivotTo(island.slots[slot] * CFrame.new(0, info.size / 2 + 0.4, 0))
+	model:SetAttribute("Slot", slot)
+	setPromptAttribute(model, "OwnerId", player.UserId)
+	setPromptAttribute(model, "Slot", slot)
+	setPromptAttribute(model, "Locked", island.locked)
+	model.Parent = island.puffFolder
+
+	placed[player] = placed[player] or {}
+	if placed[player][slot] then
+		placed[player][slot]:Destroy()
+	end
+	placed[player][slot] = model
+	return model
+end
+
+function PuffService.GetModel(player: Player, slot: number)
+	local slots = placed[player]
+	return slots and slots[slot]
+end
+
+-- Takes a Puff model off its pad (used when someone snatches it).
+-- The Puff still belongs to the owner in their saved data until the thief gets home.
+function PuffService.Detach(player: Player, slot: number)
+	local model = PuffService.GetModel(player, slot)
+	if model then
+		placed[player][slot] = nil
+	end
+	return model
+end
+
+function PuffService.SetLocked(player: Player, locked: boolean)
+	local slots = placed[player]
+	if not slots then
+		return
+	end
+	for _, model in slots do
+		setPromptAttribute(model, "Locked", locked)
+	end
+end
+
+function PuffService.FreeSlot(player: Player)
+	local data = ctx.Data.Get(player)
+	if not data then
+		return nil
+	end
+	for slot = 1, Config.SlotsPerIsland do
+		if not findEntry(data, slot) then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Gives the player a new Puff on their first free pad. Returns the slot, or nil if full.
+function PuffService.AddPuff(player: Player, id: string)
+	local data = ctx.Data.Get(player)
+	local slot = PuffService.FreeSlot(player)
+	if not data or not slot then
+		return nil
+	end
+	table.insert(data.puffs, { slot = slot, id = id })
+	PuffService.Place(player, slot, id)
+	return slot
+end
+
+-- Removes a Puff from the player's saved data and destroys its model if it has one.
+function PuffService.RemoveEntry(player: Player, slot: number)
+	local data = ctx.Data.Get(player)
+	if data then
+		local index = findEntry(data, slot)
+		if index then
+			table.remove(data.puffs, index)
+		end
+	end
+	local model = PuffService.Detach(player, slot)
+	if model then
+		model:Destroy()
+	end
+end
+
+function PuffService.LoadPlayer(player: Player)
+	local data = ctx.Data.Get(player)
+	placed[player] = {}
+	if not data then
+		return
+	end
+	-- Keep only valid Puffs, one per pad.
+	local clean = {}
+	local used = {}
+	for _, entry in data.puffs do
+		local slot = entry.slot
+		if
+			type(slot) == "number"
+			and slot >= 1
+			and slot <= Config.SlotsPerIsland
+			and not used[slot]
+			and Config.Puffs[entry.id]
+		then
+			used[slot] = true
+			table.insert(clean, { slot = slot, id = entry.id })
+		end
+	end
+	data.puffs = clean
+	for _, entry in clean do
+		PuffService.Place(player, entry.slot, entry.id)
+	end
+end
+
+function PuffService.UnloadPlayer(player: Player)
+	local slots = placed[player]
+	if slots then
+		for _, model in slots do
+			model:Destroy()
+		end
+	end
+	placed[player] = nil
+end
+
+local function rollPuff(odds)
+	local total = 0
+	for _, weight in odds do
+		total += weight
+	end
+	local pick = random:NextNumber() * total
+	local last = nil
+	for id, weight in odds do
+		last = id
+		pick -= weight
+		if pick <= 0 then
+			return id
+		end
+	end
+	return last
+end
+
+function PuffService.Hatch(player: Player, eggId: string)
+	local egg = Config.GetEgg(eggId)
+	local data = ctx.Data.Get(player)
+	if not egg or not data then
+		return
+	end
+	if data.coins < egg.price then
+		ctx.Notify(
+			player,
+			"You need " .. (egg.price - data.coins) .. " more coins for a " .. egg.name .. ".",
+			Color3.fromRGB(255, 120, 120)
+		)
+		return
+	end
+	if not PuffService.FreeSlot(player) then
+		ctx.Notify(player, "Your island is full! Sell a Puff to make room.", Color3.fromRGB(255, 120, 120))
+		return
+	end
+
+	ctx.Data.AddCoins(player, -egg.price)
+	local id = rollPuff(egg.odds)
+	PuffService.AddPuff(player, id)
+	local info = Config.Puffs[id]
+	ctx.Notify(player, "You hatched a " .. info.name .. " (" .. info.rarity .. ")!", Config.RarityColors[info.rarity])
+end
+
+function PuffService.Sell(player: Player, slot: number)
+	local model = PuffService.GetModel(player, slot)
+	if not model then
+		return
+	end
+	local info = Config.Puffs[model:GetAttribute("PuffId")]
+	if not info then
+		return
+	end
+	local price = info.income * Config.SellMultiplier
+	PuffService.RemoveEntry(player, slot)
+	ctx.Data.AddCoins(player, price)
+	ctx.Notify(player, "Sold " .. info.name .. " for " .. price .. " coins.", Color3.fromRGB(255, 230, 120))
+end
+
+function PuffService.IncomePerSecond(player: Player)
+	local total = 0
+	local slots = placed[player]
+	if slots then
+		for _, model in slots do
+			local info = Config.Puffs[model:GetAttribute("PuffId")]
+			if info then
+				total += info.income
+			end
+		end
+	end
+	return total
+end
+
+function PuffService.Init(context)
+	ctx = context
+	-- Pay every player for the Puffs on their pads, once per second.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for player in placed do
+				local income = PuffService.IncomePerSecond(player)
+				if income > 0 then
+					ctx.Data.AddCoins(player, income)
+				end
+				local island = ctx.World.GetIsland(player)
+				if island then
+					island.sign.Text = player.DisplayName .. "'s Island  +" .. income .. "/s"
+				end
+			end
+		end
+	end)
+end
+
+return PuffService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
+-- when bonked, and the island lock shield. The server checks every step,
+-- so a cheating client can't steal from far away or through a shield.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local StealService = {}
+
+local ctx
+local carrying = {} -- [thief] = { owner = Player, slot = number, id = string, model = Model }
+local carriedFolder: Folder
+
+local RED = Color3.fromRGB(255, 110, 110)
+local GREEN = Color3.fromRGB(130, 240, 140)
+local GOLD = Color3.fromRGB(255, 215, 90)
+
+local function getAlive(player: Player)
+	local character = player.Character
+	if not character then
+		return nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+function StealService.IsCarrying(player: Player)
+	return carrying[player] ~= nil
+end
+
+-- Stops a carry and cleans up. Returns what was being carried.
+local function endCarry(thief: Player)
+	local record = carrying[thief]
+	if not record then
+		return nil
+	end
+	carrying[thief] = nil
+	if record.model then
+		record.model:Destroy()
+	end
+	local _, humanoid = getAlive(thief)
+	if humanoid then
+		humanoid.WalkSpeed = Config.NormalWalkSpeed
+	end
+	return record
+end
+
+-- The Puff flies back to the pad it was taken from.
+function StealService.ReturnToOwner(thief: Player, reason: string?)
+	local record = endCarry(thief)
+	if not record then
+		return
+	end
+	local info = Config.Puffs[record.id]
+	if record.owner.Parent == Players and ctx.World.GetIsland(record.owner) then
+		ctx.Puffs.Place(record.owner, record.slot, record.id)
+		ctx.Notify(record.owner, "Your " .. info.name .. " flew back home!", GREEN)
+	end
+	if thief.Parent == Players then
+		ctx.Notify(thief, reason or "You dropped the Puff!", RED)
+	end
+end
+
+function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
+	if thief == owner or carrying[thief] or type(slot) ~= "number" then
+		return
+	end
+	local character, humanoid, root = getAlive(thief)
+	if not character then
+		return
+	end
+	local head = character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	if not ctx.World.GetIsland(thief) then
+		ctx.Notify(thief, "You need your own island to bring Puffs home to!", RED)
+		return
+	end
+	local ownerIsland = ctx.World.GetIsland(owner)
+	if not ownerIsland then
+		return
+	end
+	if ownerIsland.locked then
+		ctx.Notify(thief, "That island is shielded! Wait for the lock to run out.", RED)
+		return
+	end
+	if not ctx.Puffs.FreeSlot(thief) then
+		ctx.Notify(thief, "Your island is full! Sell a Puff first.", RED)
+		return
+	end
+	local model = ctx.Puffs.GetModel(owner, slot)
+	if not model or (model:GetPivot().Position - root.Position).Magnitude > 14 then
+		return
+	end
+
+	model = ctx.Puffs.Detach(owner, slot)
+	local id = model:GetAttribute("PuffId")
+	local info = Config.Puffs[id]
+
+	-- No prompts while it is being carried.
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") then
+			descendant:Destroy()
+		end
+	end
+
+	-- Stick it above the thief's head.
+	local offset = CFrame.new(0, info.size / 2 + 1.2, 0)
+	model:PivotTo(head.CFrame * offset)
+	local weld = Instance.new("Weld")
+	weld.Part0 = head
+	weld.Part1 = model.PrimaryPart
+	weld.C0 = offset
+	weld.Parent = model.PrimaryPart
+	model.Parent = carriedFolder
+	model.PrimaryPart.Anchored = false
+
+	carrying[thief] = { owner = owner, slot = slot, id = id, model = model }
+	humanoid.WalkSpeed = Config.CarryWalkSpeed
+
+	ctx.Notify(thief, "You snatched a " .. info.name .. "! Run back to your island!", GOLD)
+	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. info.name .. "! Bonk them!", RED)
+end
+
+-- The thief made it home: the Puff changes owner.
+local function deposit(thief: Player)
+	local record = carrying[thief]
+	if not ctx.Puffs.FreeSlot(thief) then
+		StealService.ReturnToOwner(thief, "Your island is full, so the Puff flew home.")
+		return
+	end
+	endCarry(thief)
+	local info = Config.Puffs[record.id]
+	ctx.Puffs.RemoveEntry(record.owner, record.slot)
+	ctx.Puffs.AddPuff(thief, record.id)
+	ctx.Data.AddSteal(thief)
+	ctx.Notify(thief, "You got away with a " .. info.name .. "!", GREEN)
+	if record.owner.Parent == Players then
+		ctx.Notify(record.owner, thief.DisplayName .. " got away with your " .. info.name .. "!", RED)
+	end
+end
+
+function StealService.OnBonked(player: Player)
+	if carrying[player] then
+		StealService.ReturnToOwner(player, "You got bonked and dropped the Puff!")
+	end
+end
+
+function StealService.TryLock(player: Player)
+	local island = ctx.World.GetIsland(player)
+	if not island then
+		return
+	end
+	if island.locked then
+		ctx.Notify(player, "Your island is already shielded.", GOLD)
+		return
+	end
+	local now = os.clock()
+	if now < island.lockReadyAt then
+		ctx.Notify(player, "Shield recharging: " .. math.ceil(island.lockReadyAt - now) .. "s", RED)
+		return
+	end
+
+	island.lockReadyAt = now + Config.LockDuration + Config.LockCooldown
+	ctx.World.SetLocked(island, true)
+	ctx.Puffs.SetLocked(player, true)
+	ctx.Notify(player, "Island shielded for " .. Config.LockDuration .. " seconds!", GREEN)
+
+	local token = island.lockToken
+	task.delay(Config.LockDuration, function()
+		if island.lockToken == token and island.owner == player then
+			ctx.World.SetLocked(island, false)
+			ctx.Puffs.SetLocked(player, false)
+			ctx.Notify(player, "Your shield ran out!", RED)
+		end
+	end)
+end
+
+function StealService.OnPlayerRemoving(player: Player)
+	-- A thief who leaves drops the Puff.
+	if carrying[player] then
+		StealService.ReturnToOwner(player, nil)
+	end
+	-- If the owner leaves, Puffs being carried from them vanish (they stay saved as the owner's).
+	for thief, record in carrying do
+		if record.owner == player then
+			endCarry(thief)
+			ctx.Notify(thief, "The owner left, so the Puff floated away.", RED)
+		end
+	end
+end
+
+function StealService.Init(context)
+	ctx = context
+	carriedFolder = Instance.new("Folder")
+	carriedFolder.Name = "CarriedPuffs"
+	carriedFolder.Parent = Workspace
+
+	-- Check carriers a few times per second: did they die, or reach home?
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			for thief in carrying do
+				local character, _, root = getAlive(thief)
+				local record = carrying[thief]
+				if not character or not record or not record.model.Parent then
+					StealService.ReturnToOwner(thief, "You dropped the Puff!")
+				else
+					local home = ctx.World.GetIsland(thief)
+					if home and ctx.World.IsOnIsland(home, root.Position) then
+						deposit(thief)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return StealService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
+-- island per player, and wooden bridges between them. Also hands out islands.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local WorldService = {}
+WorldService.Islands = {}
+
+local ownerOf = {} -- [Player] = island
+local worldFolder: Folder
+
+local CLOUD_WHITE = Color3.fromRGB(248, 250, 255)
+local UP_ROTATION = CFrame.Angles(0, 0, math.rad(90)) -- turns a cylinder so it lies flat
+
+local function newPart(parent: Instance, props)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+local function invisiblePart(parent: Instance, cframe: CFrame)
+	return newPart(parent, {
+		Name = "LabelAnchor",
+		Size = Vector3.new(1, 1, 1),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CFrame = cframe,
+	})
+end
+
+function WorldService.MakeLabel(parent: Instance, text: string, size: UDim2, maxDistance: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = size
+	gui.MaxDistance = maxDistance
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.2
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = parent
+	return label
+end
+
+-- Prompts carry attributes the server reads when they are used:
+--   Kind     what the prompt does (Hatch, Lock, Sell, Snatch)
+--   Audience who sees it: "Owner" (island owner only) or "Others" (everyone else)
+--   OwnerId  the UserId of the island owner, 0 when nobody owns it
+function WorldService.MakePrompt(
+	parent: Instance,
+	kind: string,
+	actionText: string,
+	objectText: string,
+	audience: string
+)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", kind)
+	prompt:SetAttribute("Audience", audience)
+	prompt:SetAttribute("OwnerId", 0)
+	prompt.Parent = parent
+	return prompt
+end
+
+local function flatDisc(parent: Instance, cframe: CFrame, radius: number, thickness: number, props)
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(thickness, radius * 2, radius * 2)
+	props.CFrame = cframe * UP_ROTATION
+	return newPart(parent, props)
+end
+
+-- Soft white balls under an island so it looks like it sits on a cloud.
+local function addCloudUnderside(parent: Instance, cframe: CFrame, radius: number)
+	for i = 1, 10 do
+		local angle = (i / 10) * math.pi * 2
+		local distance = radius * (0.45 + 0.15 * (i % 3))
+		local size = radius * (0.45 + 0.12 * (i % 2))
+		newPart(parent, {
+			Name = "Cloud",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size,
+			Color = CLOUD_WHITE,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			CFrame = cframe * CFrame.new(math.cos(angle) * distance, -size * 0.5 - 1, math.sin(angle) * distance),
+		})
+	end
+end
+
+local function setupSky()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.5
+	Lighting.OutdoorAmbient = Color3.fromRGB(170, 180, 210)
+
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.3
+	atmosphere.Color = Color3.fromRGB(200, 225, 255)
+	atmosphere.Decay = Color3.fromRGB(150, 190, 255)
+	atmosphere.Glare = 0.2
+	atmosphere.Haze = 1.5
+	atmosphere.Parent = Lighting
+
+	-- Soft moving clouds in the sky (skipped if the place has no Terrain).
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local clouds = Instance.new("Clouds")
+		clouds.Cover = 0.55
+		clouds.Density = 0.6
+		clouds.Parent = terrain
+	end
+end
+
+local function buildHub()
+	local hub = Instance.new("Model")
+	hub.Name = "Hub"
+	hub.Parent = worldFolder
+
+	local cframe = CFrame.new(0, Config.SkyHeight, 0)
+	flatDisc(hub, cframe, Config.HubRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
+	addCloudUnderside(hub, cframe, Config.HubRadius)
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "HubSpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = cframe * CFrame.new(0, 2.5, 0)
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = Color3.fromRGB(150, 210, 255)
+	spawn.Material = Enum.Material.Neon
+	spawn.Transparency = 0.5
+	spawn.Parent = hub
+
+	local sign = invisiblePart(hub, cframe * CFrame.new(0, 16, 0))
+	WorldService.MakeLabel(sign, "CLOUD SNATCHERS", UDim2.fromOffset(500, 90), 400)
+end
+
+local function buildBridge(fromPoint: Vector3, toPoint: Vector3)
+	local length = (toPoint - fromPoint).Magnitude
+	local middle = (fromPoint + toPoint) / 2
+	newPart(worldFolder, {
+		Name = "Bridge",
+		Size = Vector3.new(8, 1, length),
+		CFrame = CFrame.lookAt(middle, toPoint),
+		Color = Color3.fromRGB(160, 110, 70),
+		Material = Enum.Material.WoodPlanks,
+	})
+end
+
+local function buildIsland(index: number, angle: number)
+	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local center = outward * Config.IslandDistance + Vector3.new(0, Config.SkyHeight, 0)
+	-- The island faces the hub: its front (local -Z) points to the middle.
+	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
+	local function onTop(x: number, z: number, height: number)
+		return cframe * CFrame.new(x, 2 + height, z)
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "Island" .. index
+	model:SetAttribute("OwnerId", 0)
+	model.Parent = worldFolder
+
+	flatDisc(model, cframe, Config.IslandRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
+	addCloudUnderside(model, cframe, Config.IslandRadius)
+
+	local puffFolder = Instance.new("Folder")
+	puffFolder.Name = "Puffs"
+	puffFolder.Parent = model
+
+	local island = {
+		index = index,
+		model = model,
+		center = center,
+		cframe = cframe,
+		owner = nil,
+		slots = {},
+		ownerPrompts = {},
+		puffFolder = puffFolder,
+		locked = false,
+		lockReadyAt = 0,
+		lockToken = 0,
+	}
+
+	-- Puff pads: two rows of five at the back of the island.
+	for slot = 1, Config.SlotsPerIsland do
+		local row = (slot - 1) // 5
+		local column = (slot - 1) % 5
+		local x = -20 + column * 10
+		local z = 8 + row * 12
+		flatDisc(model, onTop(x, z, 0.3), 3, 0.6, {
+			Name = "Pad" .. slot,
+			Color = Color3.fromRGB(170, 215, 255),
+			Material = Enum.Material.Neon,
+			Transparency = 0.3,
+			CanCollide = false,
+		})
+		island.slots[slot] = onTop(x, z, 0.6)
+	end
+
+	-- Spawn point
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(6, 1, 6)
+	spawn.CFrame = onTop(0, -4, 0.5)
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = Color3.fromRGB(255, 255, 255)
+	spawn.Transparency = 0.6
+	spawn.Parent = model
+	island.spawn = spawn
+
+	-- Egg machines
+	for i, egg in Config.Eggs do
+		local x = -28 + (i - 1) * 9
+		local pedestal = newPart(model, {
+			Name = egg.name,
+			Size = Vector3.new(5, 3, 5),
+			CFrame = onTop(x, -18, 1.5),
+			Color = Color3.fromRGB(90, 120, 200),
+		})
+		newPart(model, {
+			Name = "Egg",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(3, 3, 3),
+			CFrame = onTop(x, -18, 4.5),
+			Color = egg.color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		local label = invisiblePart(model, onTop(x, -18, 8))
+		WorldService.MakeLabel(label, egg.name .. "\n" .. egg.price .. " coins", UDim2.fromOffset(140, 50), 60)
+
+		local prompt =
+			WorldService.MakePrompt(pedestal, "Hatch", "Hatch", egg.name .. " (" .. egg.price .. ")", "Owner")
+		prompt:SetAttribute("EggId", egg.id)
+		table.insert(island.ownerPrompts, prompt)
+	end
+
+	-- Lock button
+	local lockButton = newPart(model, {
+		Name = "LockButton",
+		Size = Vector3.new(4, 3, 4),
+		CFrame = onTop(22, -18, 1.5),
+		Color = Color3.fromRGB(80, 200, 255),
+		Material = Enum.Material.Neon,
+	})
+	local lockLabelAnchor = invisiblePart(model, onTop(22, -18, 6))
+	WorldService.MakeLabel(
+		lockLabelAnchor,
+		"LOCK\n" .. Config.LockDuration .. "s shield",
+		UDim2.fromOffset(120, 50),
+		60
+	)
+	local lockPrompt = WorldService.MakePrompt(lockButton, "Lock", "Lock Island", "Shield", "Owner")
+	table.insert(island.ownerPrompts, lockPrompt)
+
+	-- Shield bubble, invisible until the island is locked
+	island.dome = newPart(model, {
+		Name = "Shield",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * (Config.IslandRadius * 2 + 10),
+		CFrame = cframe,
+		Color = Color3.fromRGB(120, 220, 255),
+		Material = Enum.Material.ForceField,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+
+	-- Name sign
+	local signAnchor = invisiblePart(model, onTop(0, 14, 16))
+	island.sign = WorldService.MakeLabel(signAnchor, "Free Island", UDim2.fromOffset(320, 60), 300)
+
+	-- Bridge from the hub to the front of this island
+	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
+	local islandEdge = center - outward * (Config.IslandRadius - 2) + Vector3.new(0, 1.5, 0)
+	buildBridge(hubEdge, islandEdge)
+
+	table.insert(WorldService.Islands, island)
+end
+
+function WorldService.Init(_ctx)
+	worldFolder = Instance.new("Folder")
+	worldFolder.Name = "World"
+	worldFolder.Parent = Workspace
+
+	setupSky()
+	buildHub()
+	for index = 1, Config.MaxIslands do
+		buildIsland(index, (index - 1) / Config.MaxIslands * math.pi * 2)
+	end
+end
+
+function WorldService.Claim(player: Player)
+	for _, island in WorldService.Islands do
+		if island.owner == nil then
+			island.owner = player
+			ownerOf[player] = island
+			island.sign.Text = player.DisplayName .. "'s Island"
+			island.model:SetAttribute("OwnerId", player.UserId)
+			for _, prompt in island.ownerPrompts do
+				prompt:SetAttribute("OwnerId", player.UserId)
+			end
+			return island
+		end
+	end
+	return nil
+end
+
+function WorldService.Release(player: Player)
+	local island = ownerOf[player]
+	if not island then
+		return
+	end
+	ownerOf[player] = nil
+	island.owner = nil
+	island.lockReadyAt = 0
+	island.lockToken += 1
+	WorldService.SetLocked(island, false)
+	island.sign.Text = "Free Island"
+	island.model:SetAttribute("OwnerId", 0)
+	for _, prompt in island.ownerPrompts do
+		prompt:SetAttribute("OwnerId", 0)
+	end
+end
+
+function WorldService.GetIsland(player: Player)
+	return ownerOf[player]
+end
+
+function WorldService.SetLocked(island, locked: boolean)
+	island.locked = locked
+	island.dome.Transparency = if locked then 0.2 else 1
+end
+
+-- Is this position standing on the island?
+function WorldService.IsOnIsland(island, position: Vector3)
+	local offset = position - island.center
+	local flatDistance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	return flatDistance <= Config.IslandRadius and offset.Y > -5 and offset.Y < 25
+end
+
+return WorldService
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000000F"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX0000000E"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000D"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
+-- people, pop-up messages, and makes Puffs bob gently.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+------------------------------------------------------------------
+-- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
+--    (The server still checks everything, this is only what you see.)
+------------------------------------------------------------------
+local function refreshPrompt(prompt: ProximityPrompt)
+	local audience = prompt:GetAttribute("Audience")
+	if audience == nil then
+		return
+	end
+	local ownerId = prompt:GetAttribute("OwnerId") or 0
+	local enabled = false
+	if audience == "Owner" then
+		enabled = ownerId == player.UserId
+	elseif audience == "Others" then
+		enabled = ownerId ~= 0 and ownerId ~= player.UserId and not prompt:GetAttribute("Locked")
+	end
+	prompt.Enabled = enabled
+end
+
+local function watch(instance: Instance)
+	if instance:IsA("ProximityPrompt") then
+		refreshPrompt(instance)
+		instance.AttributeChanged:Connect(function()
+			refreshPrompt(instance)
+		end)
+	end
+end
+
+for _, descendant in Workspace:GetDescendants() do
+	watch(descendant)
+end
+Workspace.DescendantAdded:Connect(watch)
+
+------------------------------------------------------------------
+-- 2. Pop-up messages from the server
+------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "CloudSnatchersHUD"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local holder = Instance.new("Frame")
+holder.AnchorPoint = Vector2.new(0.5, 0)
+holder.Position = UDim2.new(0.5, 0, 0, 70)
+holder.Size = UDim2.new(0.6, 0, 0.5, 0)
+holder.BackgroundTransparency = 1
+holder.Parent = gui
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = holder
+
+local MAX_MESSAGES = 4
+local messageCount = 0
+
+local function showMessage(text: string, color: Color3?)
+	messageCount += 1
+
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = messageCount
+	label.Size = UDim2.new(1, 0, 0, 38)
+	label.BackgroundColor3 = Color3.fromRGB(30, 40, 75)
+	label.BackgroundTransparency = 0.2
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color or Color3.new(1, 1, 1)
+	label.Text = text
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = label
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.PaddingTop = UDim.new(0, 4)
+	padding.PaddingBottom = UDim.new(0, 4)
+	padding.Parent = label
+
+	local maxSize = Instance.new("UITextSizeConstraint")
+	maxSize.MaxTextSize = 26
+	maxSize.Parent = label
+
+	label.Parent = holder
+
+	-- Keep only the newest few messages.
+	local labels = {}
+	for _, child in holder:GetChildren() do
+		if child:IsA("TextLabel") then
+			table.insert(labels, child)
+		end
+	end
+	table.sort(labels, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 1, #labels - MAX_MESSAGES do
+		labels[i]:Destroy()
+	end
+
+	task.delay(4, function()
+		if label.Parent then
+			local fade =
+				TweenService:Create(label, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 })
+			fade:Play()
+			fade.Completed:Wait()
+			label:Destroy()
+		end
+	end)
+end
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+remotes:WaitForChild("Notify").OnClientEvent:Connect(showMessage)
+
+------------------------------------------------------------------
+-- 3. Puffs bob up and down (only on your screen, so it costs no network)
+------------------------------------------------------------------
+local bobbing = {} -- [Model] = { base = CFrame, phase = number }
+
+local function trackPuff(instance: Instance)
+	if
+		instance:IsA("Model")
+		and instance:GetAttribute("PuffId")
+		and instance.Parent
+		and instance.Parent.Name == "Puffs"
+	then
+		local body = instance:WaitForChild("Body", 5)
+		if body and body:IsA("BasePart") and body.Anchored then
+			bobbing[instance] = { base = instance:GetPivot(), phase = math.random() * math.pi * 2 }
+		end
+	end
+end
+
+local world = Workspace:WaitForChild("World")
+for _, descendant in world:GetDescendants() do
+	task.spawn(trackPuff, descendant)
+end
+world.DescendantAdded:Connect(function(instance)
+	task.spawn(trackPuff, instance)
+end)
+
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for model, info in bobbing do
+		if model.Parent and model.Parent.Name == "Puffs" then
+			local height = math.sin(t * 2 + info.phase) * 0.4
+			model:PivotTo(info.base * CFrame.new(0, height, 0) * CFrame.Angles(0, math.sin(t + info.phase) * 0.15, 0))
+		else
+			bobbing[model] = nil
+		end
+	end
+end)
+]]></ProtectedString></Properties></Item></Item></Item></roblox>
