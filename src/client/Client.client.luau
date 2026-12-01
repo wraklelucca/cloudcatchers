@@ -243,6 +243,13 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(showMessage)
 ------------------------------------------------------------------
 local bobbing = {} -- [Model] = { base, phase, rank, orbits, main, colors }
 
+local puffsLoaded = false -- Puffs that show up after this pop in with a bounce
+
+local function easeOutBack(k: number): number
+	local c = 1.9
+	return 1 + (c + 1) * (k - 1) ^ 3 + c * (k - 1) ^ 2
+end
+
 local function trackPuff(instance: Instance)
 	if
 		instance:IsA("Model")
@@ -263,7 +270,42 @@ local function trackPuff(instance: Instance)
 					colors[d] = d.Color
 				end
 			end
+			-- Eyelids for blinking: thin dark bars that show while the eyes hide
+			local eyes = {}
+			local lids = {}
+			for _, d in instance:GetChildren() do
+				if d:IsA("BasePart") and (d.Name == "Eye" or d.Name == "Shine") then
+					table.insert(eyes, d)
+					if d.Name == "Eye" then
+						local lid = Instance.new("Part")
+						lid.Name = "Lid"
+						lid.Anchored = false
+						lid.CanCollide = false
+						lid.CanQuery = false
+						lid.CanTouch = false
+						lid.Massless = true
+						lid.Color = d.Color
+						lid.Material = Enum.Material.SmoothPlastic
+						lid.Transparency = 1
+						lid.Size = Vector3.new(d.Size.X * 1.05, d.Size.X * 0.16, d.Size.X * 0.4)
+						lid.CFrame = d.CFrame
+						local w = Instance.new("WeldConstraint")
+						w.Part0 = body
+						w.Part1 = lid
+						w.Parent = lid
+						lid.Parent = instance
+						table.insert(lids, lid)
+					end
+				end
+			end
 			bobbing[instance] = {
+				eyes = eyes,
+				lids = lids,
+				nextBlink = os.clock() + 1 + math.random() * 4,
+				yaw = 0,
+				popStart = if puffsLoaded then os.clock() else nil,
+				popped = not puffsLoaded,
+				scale = instance:GetScale(),
 				base = instance:GetPivot(),
 				phase = math.random() * math.pi * 2,
 				rank = instance:GetAttribute("Rank") or 1,
@@ -285,6 +327,12 @@ end
 world.DescendantAdded:Connect(function(instance)
 	task.spawn(trackPuff, instance)
 end)
+task.delay(3, function()
+	puffsLoaded = true
+end)
+
+-- Trees sway, eggs wobble, clouds breathe and coins pop out of Puffs
+require(script.Parent:WaitForChild("Ambient")).Start()
 
 local WHITE = Color3.new(1, 1, 1)
 
@@ -320,6 +368,7 @@ end
 
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
+	local character = player.Character
 	if golden then
 		if golden.model.Parent and golden.model:GetAttribute("State") == "Ground" then
 			golden.model:PivotTo(
@@ -332,6 +381,47 @@ RunService.RenderStepped:Connect(function()
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
 			local p = info.phase
+
+			-- New Puffs pop in with a bounce and a sparkle
+			if info.popStart then
+				if not info.popped then
+					info.popped = true
+					Effects.Play("Burst", info.base.Position, info.colors[model.PrimaryPart] or WHITE, info.size * 1.2)
+				end
+				local k = (t - info.popStart) / 0.55
+				if k >= 1 then
+					info.popStart = nil
+					model:ScaleTo(info.scale)
+				else
+					model:ScaleTo(info.scale * math.max(0.05, easeOutBack(math.max(k, 0))))
+				end
+			end
+
+			-- Blink every few seconds (sometimes twice)
+			if t >= info.nextBlink then
+				local closed = t - info.nextBlink < 0.12
+				for _, eye in info.eyes do
+					eye.LocalTransparencyModifier = if closed then 1 else 0
+				end
+				for _, lid in info.lids do
+					lid.Transparency = if closed then 0 else 1
+				end
+				if not closed then
+					info.nextBlink = t + (if math.random() < 0.2 then 0.25 else 2.5 + math.random() * 3)
+				end
+			end
+
+			-- Turn to look at you when you come close
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local wantYaw = 0
+			if root and info.rank < 6 then
+				local d = info.base:PointToObjectSpace((root :: BasePart).Position)
+				if d.Magnitude < 22 then
+					wantYaw = math.clamp(math.atan2(-d.X, -d.Z), -1.3, 1.3)
+				end
+			end
+			info.yaw += (wantYaw - info.yaw) * 0.08
+
 			local motion
 			if info.rank >= 6 then
 				-- Mythic and Secret: float high and turn slowly like royalty
@@ -349,7 +439,7 @@ RunService.RenderStepped:Connect(function()
 				local lean = math.cos(t * 5.2 + p * 2) * 0.08
 				motion = CFrame.new(0, hop * 1.1, 0) * CFrame.Angles(lean, wiggle, 0)
 			end
-			model:PivotTo(info.base * motion)
+			model:PivotTo(info.base * CFrame.Angles(0, info.yaw, 0) * motion)
 
 			-- Sparkles circling around Legendary and up
 			local count = #info.orbits

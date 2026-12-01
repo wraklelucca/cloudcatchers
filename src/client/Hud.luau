@@ -92,11 +92,24 @@ local function button(props, onClick)
 		PaddingRight = UDim.new(0, 8),
 		Parent = b,
 	})
-	-- A little "pop" when pressed
+	-- Grows a little under the mouse, and gives a "pop" when pressed
 	local scale = new("UIScale", { Parent = b })
+	local hovered = false
+	local function settle()
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = if hovered then 1.07 else 1 })
+			:Play()
+	end
+	b.MouseEnter:Connect(function()
+		hovered = true
+		settle()
+	end)
+	b.MouseLeave:Connect(function()
+		hovered = false
+		settle()
+	end)
 	b.MouseButton1Click:Connect(function()
-		scale.Scale = 0.9
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		scale.Scale = 0.88
+		settle()
 		onClick()
 	end)
 	return b
@@ -835,14 +848,62 @@ local function openFromMenu(title: string)
 	refreshTravel()
 end
 
-for _, entry in
+-- A bright shine that sweeps across a button every few seconds
+local function addShine(b: GuiObject, delay: number)
+	b.ClipsDescendants = true
+	local shine = new("Frame", {
+		Name = "Shine",
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(0.35, 1),
+		Position = UDim2.fromScale(-0.4, 0),
+		ZIndex = (b.ZIndex or 1) + 1,
+		Parent = b,
+	}, {
+		new("UIGradient", {
+			Rotation = 20,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+	task.spawn(function()
+		task.wait(delay)
+		while shine.Parent do
+			shine.Position = UDim2.fromScale(-0.4, 0)
+			TweenService
+				:Create(shine, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(1.1, 0) })
+				:Play()
+			task.wait(4.5)
+		end
+	end)
+end
+
+-- A playful wiggle every few seconds, to catch the eye
+local function addWiggle(b: GuiObject, delay: number)
+	task.spawn(function()
+		task.wait(delay)
+		while b.Parent do
+			for _, angle in { -10, 9, -6, 4, 0 } do
+				TweenService:Create(b, TweenInfo.new(0.08), { Rotation = angle }):Play()
+				task.wait(0.08)
+			end
+			task.wait(6)
+		end
+	end)
+end
+
+for i, entry in
 	{
 		{ title = "Shop", label = "🛒 Shop", color = Color3.fromRGB(240, 60, 70) },
 		{ title = "Puff Index", label = "📖 Index", color = Color3.fromRGB(60, 170, 255) },
 		{ title = "Travel", label = "🌍 Travel", color = Color3.fromRGB(60, 190, 200) },
 	}
 do
-	button({
+	local b = button({
 		Size = UDim2.fromOffset(220, 74),
 		BackgroundColor3 = entry.color,
 		Font = Enum.Font.LuckiestGuy,
@@ -851,6 +912,7 @@ do
 	}, function()
 		openFromMenu(entry.title)
 	end)
+	addShine(b, i * 0.6)
 end
 
 -- Square icon buttons on the right side
@@ -871,13 +933,13 @@ button({
 }, function()
 	remotes.Teleport:FireServer("Home")
 end)
-for _, entry in
+for i, entry in
 	{
 		{ title = "Eggs", label = "🥚", color = Color3.fromRGB(255, 140, 50) },
 		{ title = "Sizes & Mutations", label = "✨", color = Color3.fromRGB(190, 90, 255) },
 	}
 do
-	button({
+	local b = button({
 		Size = UDim2.fromOffset(86, 86),
 		BackgroundColor3 = entry.color,
 		Text = entry.label,
@@ -885,6 +947,7 @@ do
 	}, function()
 		openFromMenu(entry.title)
 	end)
+	addWiggle(b, 2 + i * 3)
 end
 
 ------------------------------------------------------------------

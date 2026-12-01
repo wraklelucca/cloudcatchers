@@ -44,6 +44,14 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 		body = template:Clone()
 		body.Size = MESH_SIZE * m
 		body.PivotOffset = CFrame.new() -- the importer can leave a turned pivot
+		if silhouette then
+			-- No fluffy texture on the black "not found yet" shapes
+			(body :: MeshPart).TextureID = ""
+			local look = body:FindFirstChildOfClass("SurfaceAppearance")
+			if look then
+				look:Destroy()
+			end
+		end
 	else
 		template = nil
 		local ballBody = Instance.new("Part")
