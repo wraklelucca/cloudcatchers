@@ -43,6 +43,7 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 	if template and template:IsA("MeshPart") then
 		body = template:Clone()
 		body.Size = MESH_SIZE * m
+		body.PivotOffset = CFrame.new() -- the importer can leave a turned pivot
 	else
 		template = nil
 		local ballBody = Instance.new("Part")
