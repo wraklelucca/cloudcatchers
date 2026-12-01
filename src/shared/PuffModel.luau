@@ -407,4 +407,99 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 	return model
 end
 
+local function sparkles(body: BasePart, color: ColorSequence, rate: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "MutationSparkles"
+	emitter.Color = color
+	emitter.LightEmission = 1
+	emitter.Rate = rate
+	emitter.Lifetime = NumberRange.new(0.6, 1.1)
+	emitter.Speed = NumberRange.new(0.5, 2)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.RotSpeed = NumberRange.new(-200, 200)
+	emitter.Parent = body
+	return emitter
+end
+
+-- Gives a Puff its size and mutation: scales it and changes its look.
+function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
+	local body = model.PrimaryPart
+	if not body then
+		return
+	end
+	local sizeInfo = Config.Sizes[size or "Normal"]
+	if sizeInfo and sizeInfo.scale ~= 1 then
+		model:ScaleTo(sizeInfo.scale)
+	end
+	model:SetAttribute("Size", size or "Normal")
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	if not mutationInfo then
+		return
+	end
+	model:SetAttribute("Mutation", mutation)
+	local s = body.Size.X * 0.5
+	local mains = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part:GetAttribute("Main") then
+			table.insert(mains, part)
+		end
+	end
+	if mutation == "Golden" then
+		for _, part in mains do
+			part.Color = part.Color:Lerp(mutationInfo.color, 0.75)
+			part.Material = Enum.Material.Foil
+			part.Reflectance = 0.15
+		end
+		sparkles(body, ColorSequence.new(Color3.fromRGB(255, 240, 150), mutationInfo.color), 8, s * 0.3)
+	elseif mutation == "Diamond" then
+		for _, part in mains do
+			part.Color = Color3.fromRGB(190, 245, 255)
+			part.Material = Enum.Material.Glass
+			part.Reflectance = 0.35
+			part.Transparency = 0.1
+		end
+		sparkles(body, ColorSequence.new(Color3.new(1, 1, 1), mutationInfo.color), 12, s * 0.25)
+	elseif mutation == "Rainbow" then
+		model:SetAttribute("Rainbow", true)
+		sparkles(
+			body,
+			ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 90)),
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(90, 220, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+			}),
+			14,
+			s * 0.3
+		)
+	elseif mutation == "Void" then
+		for _, part in mains do
+			part.Color = Color3.fromRGB(45, 20, 80)
+		end
+		local light = Instance.new("PointLight")
+		light.Color = mutationInfo.color
+		light.Range = s * 6
+		light.Brightness = 2
+		light.Parent = body
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "VoidSmoke"
+		smoke.Color = ColorSequence.new(mutationInfo.color, Color3.fromRGB(10, 0, 30))
+		smoke.LightEmission = 0.5
+		smoke.Rate = 10
+		smoke.Lifetime = NumberRange.new(1, 1.6)
+		smoke.Speed = NumberRange.new(0.5, 1.5)
+		smoke.SpreadAngle = Vector2.new(180, 180)
+		smoke.Size = NumberSequence.new(s * 0.6, s * 1.4)
+		smoke.Transparency = NumberSequence.new(0.4, 1)
+		smoke.ZOffset = -2
+		smoke.Parent = body
+		sparkles(body, ColorSequence.new(Color3.fromRGB(220, 160, 255)), 8, s * 0.25)
+	end
+end
+
 return PuffModel

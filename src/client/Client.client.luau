@@ -20,8 +20,8 @@ local remoteFolder = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Hatch animation when the server says you hatched something
 remoteFolder:WaitForChild("Fx").OnClientEvent:Connect(Effects.Play)
-remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew)
-	task.spawn(Effects.QueueHatch, eggId, puffId, isNew)
+remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew, size, mutation)
+	task.spawn(Effects.QueueHatch, eggId, puffId, isNew, size, mutation)
 end)
 
 -- "+coins" pop-ups whenever your coins go up
@@ -63,6 +63,7 @@ end)
 ------------------------------------------------------------------
 local prompts = {} -- every "shared" prompt, refreshed when night starts or you unlock something
 local gates = {} -- world gates you can walk through once unlocked
+local hatchPrompts = {} -- hidden while an egg is opening
 
 local function refreshPrompt(prompt: ProximityPrompt)
 	local audience = prompt:GetAttribute("Audience")
@@ -80,13 +81,16 @@ local function refreshPrompt(prompt: ProximityPrompt)
 		if prompt:GetAttribute("NightOnly") and not Workspace:GetAttribute("IsNight") then
 			enabled = false
 		end
-		if prompt:GetAttribute("Open") == false then
-			enabled = false -- e.g. the Golden Puff while someone carries it
-		end
 		local zoneId = prompt:GetAttribute("ZoneId")
 		if zoneId and player:GetAttribute("Unlocked_" .. zoneId) then
 			enabled = false
 		end
+	end
+	if prompt:GetAttribute("Open") == false then
+		enabled = false -- e.g. the Golden Puff while someone carries it, or Storage when maxed
+	end
+	if prompt:GetAttribute("Kind") == "Hatch" and player:GetAttribute("Hatching") then
+		enabled = false -- one egg at a time
 	end
 	prompt.Enabled = enabled
 end
@@ -119,6 +123,9 @@ local function watch(instance: Instance)
 		if instance:GetAttribute("Audience") == "Everyone" then
 			table.insert(prompts, instance)
 		end
+		if instance:GetAttribute("Kind") == "Hatch" then
+			table.insert(hatchPrompts, instance)
+		end
 	elseif instance:IsA("BasePart") and instance:GetAttribute("ZoneGate") then
 		table.insert(gates, instance)
 		refreshGate(instance)
@@ -142,6 +149,10 @@ Workspace:GetAttributeChangedSignal("IsNight"):Connect(refreshShared)
 player.AttributeChanged:Connect(function(name)
 	if string.sub(name, 1, 9) == "Unlocked_" then
 		refreshShared()
+	elseif name == "Hatching" then
+		for _, prompt in hatchPrompts do
+			refreshPrompt(prompt)
+		end
 	end
 end)
 

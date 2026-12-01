@@ -11,7 +11,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local StealService = {}
 
 local ctx
-local carrying = {} -- [thief] = { owner = Player, slot = number, id = string, model = Model }
+local carrying = {} -- [thief] = { owner, slot, id, size, mutation, model }
 local carriedFolder: Folder
 
 local RED = Color3.fromRGB(255, 110, 110)
@@ -57,7 +57,7 @@ function StealService.ReturnToOwner(thief: Player, reason: string?)
 	end
 	local info = Config.Puffs[record.id]
 	if record.owner.Parent == Players and ctx.World.GetIsland(record.owner) then
-		ctx.Puffs.Place(record.owner, record.slot, record.id)
+		ctx.Puffs.Place(record.owner, record.slot, record.id, record.size, record.mutation)
 		ctx.Notify(record.owner, "Your " .. info.name .. " flew back home!", GREEN)
 	end
 	if thief.Parent == Players then
@@ -93,7 +93,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 		return
 	end
 	if not ctx.Puffs.FreeSlot(thief) then
-		ctx.Notify(thief, "Your island is full! Sell a Puff first.", RED)
+		ctx.Notify(thief, "Your island is full! Sell a Puff or buy more Storage first.", RED)
 		return
 	end
 	local model = ctx.Puffs.GetModel(owner, slot)
@@ -101,9 +101,13 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 		return
 	end
 
+	local entry = ctx.Puffs.GetEntry(owner, slot)
+	if not entry then
+		return
+	end
 	model = ctx.Puffs.Detach(owner, slot)
 	local id = model:GetAttribute("PuffId")
-	local info = Config.Puffs[id]
+	local name = Config.PuffName(id, entry.size, entry.mutation)
 
 	-- No prompts while it is being carried.
 	for _, descendant in model:GetDescendants() do
@@ -113,7 +117,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	end
 
 	-- Stick it above the thief's head.
-	local offset = CFrame.new(0, info.size / 2 + 1.2, 0)
+	local offset = CFrame.new(0, model:GetExtentsSize().Y / 2 + 1.2, 0)
 	model:PivotTo(head.CFrame * offset)
 	local weld = Instance.new("Weld")
 	weld.Part0 = head
@@ -123,11 +127,18 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	model.Parent = carriedFolder
 	model.PrimaryPart.Anchored = false
 
-	carrying[thief] = { owner = owner, slot = slot, id = id, model = model }
+	carrying[thief] = {
+		owner = owner,
+		slot = slot,
+		id = id,
+		size = entry.size,
+		mutation = entry.mutation,
+		model = model,
+	}
 	ctx.Progress.ApplySpeed(thief)
 
-	ctx.Notify(thief, "You snatched a " .. info.name .. "! Run back to your island!", GOLD)
-	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. info.name .. "! Bonk them!", RED)
+	ctx.Notify(thief, "You snatched a " .. name .. "! Run back to your island!", GOLD)
+	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. name .. "! Bonk them!", RED)
 end
 
 -- The thief made it home: the Puff changes owner.
@@ -140,7 +151,7 @@ local function deposit(thief: Player)
 	endCarry(thief)
 	local info = Config.Puffs[record.id]
 	ctx.Puffs.RemoveEntry(record.owner, record.slot)
-	ctx.Puffs.AddPuff(thief, record.id)
+	ctx.Puffs.AddPuff(thief, record.id, record.size, record.mutation)
 	ctx.Data.AddSteal(thief)
 	ctx.Notify(thief, "You got away with a " .. info.name .. "!", GREEN)
 	if record.owner.Parent == Players then

@@ -5,17 +5,31 @@ local Config = {}
 
 -- World
 Config.MaxIslands = 12 -- set the server's max players to this too
-Config.SlotsPerIsland = 10
+Config.BaseSlots = 8 -- Puffs each island holds at the start
+Config.MaxSlots = 20 -- Puffs an island holds with every Storage upgrade
 Config.SkyHeight = 150 -- how high the islands float
 Config.HubRadius = 48 -- size of the middle island (the Golden Puff arena)
 Config.IslandRadius = 40 -- size of each player island
-Config.IslandDistance = 215 -- distance from the middle to each island
-Config.ZoneDistance = 400 -- distance from the middle to each world
-Config.GateDistance = 110 -- where each world's portal stands on its bridge
+
+-- Map layout: a long Cloud Avenue runs east to west through the hub. The
+-- islands line both sides of it (3 + 3 on each side of the hub), each one
+-- a few steps from the road. The worlds fan out from both ends.
+Config.AvenueWidth = 40
+Config.IslandSpacing = 95 -- distance between neighbouring islands along the avenue
+Config.IslandFirstX = 72 -- distance from the hub to the closest islands
+Config.IslandRowOffset = 68 -- distance from the avenue's middle line to the island centres
+Config.AvenueEnd = 340 -- where the avenue ends in a plaza with three portals
+Config.ZoneDistance = 185 -- distance from an end plaza to each of its worlds
+Config.GateDistance = 70 -- where each world's portal stands on its bridge
+Config.TeleportCooldown = 3
 
 -- Economy
 Config.StartingCoins = 50
-Config.SellMultiplier = 20 -- a Puff sells for (income per second x this)
+Config.SellMultiplier = 30 -- a Puff sells for (income per second x this)
+-- How many seconds a common Puff takes to pay back its egg. Later eggs take
+-- a bit longer, so each new egg is a goal and not instant.
+Config.PaybackSeconds = 60
+Config.PaybackGrowth = 1.45 -- per egg tier
 
 -- Movement
 Config.NormalWalkSpeed = 16
@@ -57,21 +71,21 @@ Config.NightSeconds = 120
 Config.NightIncomeMultiplier = 2
 
 -- Worlds you unlock with coins. Their eggs are hatched there; the Puffs go to your island.
--- angle = where the world floats around the hub (degrees).
+-- side = which end of the avenue (1 = east, -1 = west), fan = left, middle or right portal there.
 Config.Zones = {
-	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 15, theme = "Ember" },
-	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 75, theme = "Frost" },
-	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 135, theme = "Candy" },
-	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 195, theme = "Cosmic" },
-	Storm = { name = "Storm Clouds", unlockCost = 12000000000, angle = 255, theme = "Storm" },
-	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, angle = 315, theme = "Rainbow" },
+	Ember = { name = "Ember Clouds", unlockCost = 25000, side = 1, fan = -1, theme = "Ember" },
+	Frost = { name = "Frost Clouds", unlockCost = 600000, side = 1, fan = 0, theme = "Frost" },
+	Candy = { name = "Candy Clouds", unlockCost = 15000000, side = 1, fan = 1, theme = "Candy" },
+	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, side = -1, fan = -1, theme = "Cosmic" },
+	Storm = { name = "Storm Clouds", unlockCost = 12000000000, side = -1, fan = 0, theme = "Storm" },
+	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, side = -1, fan = 1, theme = "Rainbow" },
 }
 
 --[[
 	Eggs and the Puffs inside them.
 	Each egg has 5 Puffs, from most to least common. Their rarity, coins per
-	second and size are worked out automatically from the egg's tier and
-	baseIncome, so adding a Puff only needs a name, colours and traits.
+	second and size are worked out automatically from the egg's price and
+	tier, so adding a Puff only needs a name, colours and traits.
 
 	Traits (little extras on the model): ears, catEars, horns, wings, crown,
 	halo, antenna, spots, tail, flame, frost, stars, bow, shades, gem
@@ -83,7 +97,6 @@ Config.Eggs = {
 		name = "Cloud Egg",
 		price = 50,
 		tier = 1,
-		baseIncome = 1,
 		color = Color3.fromRGB(235, 245, 255),
 		puffs = {
 			{ "Fluff", "Fluff Puff", Color3.fromRGB(250, 250, 255), Color3.fromRGB(255, 170, 190), {} },
@@ -104,7 +117,6 @@ Config.Eggs = {
 		name = "Sky Egg",
 		price = 750,
 		tier = 2,
-		baseIncome = 4,
 		color = Color3.fromRGB(130, 200, 255),
 		puffs = {
 			{ "Sunny", "Sunny Puff", Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 160, 40), { "shades" } },
@@ -125,7 +137,6 @@ Config.Eggs = {
 		name = "Star Egg",
 		price = 8000,
 		tier = 3,
-		baseIncome = 15,
 		color = Color3.fromRGB(255, 215, 90),
 		puffs = {
 			{ "Twinkle", "Twinkle Puff", Color3.fromRGB(255, 250, 200), Color3.fromRGB(255, 220, 90), { "stars" } },
@@ -153,7 +164,6 @@ Config.Eggs = {
 		name = "Moon Egg",
 		price = 25000,
 		tier = 3,
-		baseIncome = 40,
 		nightOnly = true,
 		color = Color3.fromRGB(220, 230, 255),
 		puffs = {
@@ -176,7 +186,6 @@ Config.Eggs = {
 		name = "Ember Egg",
 		price = 40000,
 		tier = 4,
-		baseIncome = 60,
 		zone = "Ember",
 		color = Color3.fromRGB(255, 110, 40),
 		puffs = {
@@ -204,7 +213,6 @@ Config.Eggs = {
 		name = "Volcano Egg",
 		price = 250000,
 		tier = 5,
-		baseIncome = 200,
 		zone = "Ember",
 		color = Color3.fromRGB(200, 40, 30),
 		puffs = {
@@ -245,7 +253,6 @@ Config.Eggs = {
 		name = "Frost Egg",
 		price = 900000,
 		tier = 5,
-		baseIncome = 600,
 		zone = "Frost",
 		color = Color3.fromRGB(170, 230, 255),
 		puffs = {
@@ -273,7 +280,6 @@ Config.Eggs = {
 		name = "Aurora Egg",
 		price = 6000000,
 		tier = 6,
-		baseIncome = 2500,
 		zone = "Frost",
 		color = Color3.fromRGB(110, 255, 200),
 		puffs = {
@@ -314,7 +320,6 @@ Config.Eggs = {
 		name = "Candy Egg",
 		price = 25000000,
 		tier = 6,
-		baseIncome = 9000,
 		zone = "Candy",
 		color = Color3.fromRGB(255, 160, 210),
 		puffs = {
@@ -348,7 +353,6 @@ Config.Eggs = {
 		name = "Sugar Rush Egg",
 		price = 180000000,
 		tier = 7,
-		baseIncome = 40000,
 		zone = "Candy",
 		color = Color3.fromRGB(255, 90, 200),
 		puffs = {
@@ -377,7 +381,6 @@ Config.Eggs = {
 		name = "Cosmic Egg",
 		price = 700000000,
 		tier = 7,
-		baseIncome = 150000,
 		zone = "Cosmic",
 		color = Color3.fromRGB(90, 70, 200),
 		puffs = {
@@ -411,7 +414,6 @@ Config.Eggs = {
 		name = "Galaxy Egg",
 		price = 5000000000,
 		tier = 8,
-		baseIncome = 700000,
 		zone = "Cosmic",
 		color = Color3.fromRGB(200, 80, 255),
 		puffs = {
@@ -452,7 +454,6 @@ Config.Eggs = {
 		name = "Storm Egg",
 		price = 30000000000,
 		tier = 9,
-		baseIncome = 3500000,
 		zone = "Storm",
 		color = Color3.fromRGB(90, 110, 170),
 		puffs = {
@@ -492,7 +493,6 @@ Config.Eggs = {
 		name = "Thunder Egg",
 		price = 220000000000,
 		tier = 9,
-		baseIncome = 16000000,
 		zone = "Storm",
 		color = Color3.fromRGB(255, 225, 70),
 		puffs = {
@@ -539,7 +539,6 @@ Config.Eggs = {
 		name = "Prism Egg",
 		price = 1500000000000,
 		tier = 10,
-		baseIncome = 90000000,
 		zone = "Rainbow",
 		color = Color3.fromRGB(140, 255, 200),
 		puffs = {
@@ -579,7 +578,6 @@ Config.Eggs = {
 		name = "Rainbow Egg",
 		price = 12000000000000,
 		tier = 10,
-		baseIncome = 500000000,
 		zone = "Rainbow",
 		color = Color3.fromRGB(255, 120, 200),
 		puffs = {
@@ -622,11 +620,70 @@ Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 
+-- Rounds a coin amount to a tidy number (2 significant digits, at least 1).
+function Config.Nice(n: number): number
+	if n < 10 then
+		return math.max(1, math.floor(n + 0.5))
+	end
+	local digits = math.floor(math.log10(n)) - 1
+	local unit = 10 ^ digits
+	return math.floor(n / unit + 0.5) * unit
+end
+
+-- Every hatched Puff also rolls a size. Bigger Puffs earn more coins.
+Config.SizeOrder = { "Tiny", "Normal", "Big", "Huge", "Giant" }
+Config.Sizes = {
+	Tiny = { name = "Tiny", odds = 18, scale = 0.75, multiplier = 0.6, color = Color3.fromRGB(200, 220, 255) },
+	Normal = { name = "", odds = 56, scale = 1, multiplier = 1, color = Color3.fromRGB(255, 255, 255) },
+	Big = { name = "Big", odds = 18, scale = 1.2, multiplier = 2, color = Color3.fromRGB(140, 230, 140) },
+	Huge = { name = "Huge", odds = 6.5, scale = 1.4, multiplier = 4, color = Color3.fromRGB(255, 180, 70) },
+	Giant = { name = "Giant", odds = 1.5, scale = 1.65, multiplier = 10, color = Color3.fromRGB(255, 90, 90) },
+}
+
+-- Mutations: a rare special version of a Puff with its own look and a big
+-- coin boost. They are twice as likely at night.
+Config.MutationOrder = { "Golden", "Diamond", "Rainbow", "Void" }
+Config.Mutations = {
+	Golden = { name = "Golden", chance = 4, multiplier = 3, color = Color3.fromRGB(255, 200, 40) },
+	Diamond = { name = "Diamond", chance = 1.5, multiplier = 6, color = Color3.fromRGB(150, 235, 255) },
+	Rainbow = { name = "Rainbow", chance = 0.6, multiplier = 10, color = Color3.fromRGB(255, 120, 220) },
+	Void = { name = "Void", chance = 0.2, multiplier = 25, color = Color3.fromRGB(150, 60, 255) },
+}
+Config.NightMutationBoost = 2
+
+-- Coins per second for one Puff, counting its size and mutation.
+function Config.PuffIncome(id: string, size: string?, mutation: string?): number
+	local info = Config.Puffs[id]
+	if not info then
+		return 0
+	end
+	local sizeInfo = Config.Sizes[size or "Normal"] or Config.Sizes.Normal
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	return info.income * sizeInfo.multiplier * (if mutationInfo then mutationInfo.multiplier else 1)
+end
+
+-- "Huge Golden Kitty Puff"
+function Config.PuffName(id: string, size: string?, mutation: string?): string
+	local info = Config.Puffs[id]
+	local parts = {}
+	local sizeInfo = Config.Sizes[size or "Normal"]
+	if sizeInfo and sizeInfo.name ~= "" then
+		table.insert(parts, sizeInfo.name)
+	end
+	if mutation and Config.Mutations[mutation] then
+		table.insert(parts, Config.Mutations[mutation].name)
+	end
+	table.insert(parts, if info then info.name else id)
+	return table.concat(parts, " ")
+end
+
 -- Build Config.Puffs and each egg's odds from the tables above.
 Config.Puffs = {}
 for _, egg in Config.Eggs do
 	egg.odds = {}
 	local firstRarity = math.clamp(egg.tier - 2, 1, 5) -- later eggs start at better rarities
+	-- A common Puff from this egg pays the egg back in PaybackSeconds (more for later eggs)
+	egg.baseIncome = Config.Nice(egg.price / (Config.PaybackSeconds * Config.PaybackGrowth ^ (egg.tier - 1)))
 	for position, entry in egg.puffs do
 		local id, name, color, accent, traits = entry[1], entry[2], entry[3], entry[4], entry[5]
 		local rarity = Config.RarityOrder[math.min(firstRarity + position - 1, #Config.RarityOrder)]
@@ -634,8 +691,8 @@ for _, egg in Config.Eggs do
 			id = id,
 			name = name,
 			rarity = rarity,
-			income = egg.baseIncome * Config.SlotIncome[position],
-			size = 3 + (position - 1) * 0.4 + (egg.tier - 1) * 0.1,
+			income = Config.Nice(egg.baseIncome * Config.SlotIncome[position]),
+			size = 2.7 + (position - 1) * 0.3 + (egg.tier - 1) * 0.08,
 			color = color,
 			accent = accent,
 			traits = traits,
@@ -685,6 +742,15 @@ Config.Upgrades = {
 		growth = 2.3,
 		perLevel = 15, -- extra push per level
 	},
+	{
+		id = "Storage",
+		name = "Storage",
+		description = "One more pad on your island for another Puff.",
+		maxLevel = 12, -- BaseSlots + 12 = MaxSlots
+		baseCost = 400,
+		growth = 3.6,
+		perLevel = 1,
+	},
 }
 
 function Config.GetUpgrade(id: string)
@@ -710,6 +776,37 @@ function Config.EggPuffs(egg)
 		return egg.odds[a] > egg.odds[b]
 	end)
 	return list
+end
+
+-- Where an island sits. The first ones handed out are the closest to the hub.
+-- Islands on the north side face south toward the avenue and the other way round.
+function Config.IslandLayout(index: number)
+	local ring = (index - 1) // 4 -- 0, 1, 2: how far along the avenue
+	local corner = ({ { 1, -1 }, { -1, 1 }, { -1, -1 }, { 1, 1 } })[(index - 1) % 4 + 1]
+	local x = corner[1] * (Config.IslandFirstX + ring * Config.IslandSpacing)
+	local z = corner[2] * Config.IslandRowOffset
+	local center = Vector3.new(x, Config.SkyHeight, z)
+	return {
+		center = center,
+		row = corner[2],
+		-- front (local -Z) faces the avenue
+		cframe = CFrame.lookAt(center, Vector3.new(x, Config.SkyHeight, 0)),
+	}
+end
+
+-- Where a world sits: its end plaza, the direction away from the plaza,
+-- the portal on its bridge and the world's centre.
+function Config.ZoneLayout(zoneId: string)
+	local zone = Config.Zones[zoneId]
+	local plaza = Vector3.new(zone.side * Config.AvenueEnd, Config.SkyHeight, 0)
+	local angle = zone.fan * math.rad(38)
+	local outward = Vector3.new(zone.side * math.cos(angle), 0, math.sin(angle))
+	return {
+		plaza = plaza,
+		outward = outward,
+		gate = plaza + outward * Config.GateDistance,
+		center = plaza + outward * Config.ZoneDistance,
+	}
 end
 
 function Config.GetEgg(id: string)

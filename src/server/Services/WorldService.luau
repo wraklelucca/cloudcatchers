@@ -1,5 +1,6 @@
--- Builds the sky world when the server starts: a middle hub, one floating
--- island per player, and wooden bridges between them. Also hands out islands.
+-- Builds the sky world when the server starts: the Cloud Avenue with the
+-- hub in its middle, one floating island per player along both sides of it,
+-- and the worlds past each end. Also hands out islands.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,11 +8,13 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local EggModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModel"))
 
 local WorldService = {}
 WorldService.Islands = {}
 
 local ownerOf = {} -- [Player] = island
+local zoneSpots = {} -- [zoneId] = where the Travel button drops you in that world
 local worldFolder: Folder
 
 local CLOUD_WHITE = Color3.fromRGB(248, 250, 255)
@@ -244,7 +247,9 @@ local function buildHub()
 		-- Little bushes between the arena and the bridges
 		for i = 0, 11 do
 			local a = (i / 12 + 1 / 24) * math.pi * 2
-			addBush(hub, cframe * CFrame.new(math.cos(a) * 26, 2, math.sin(a) * 26), 2.2)
+			if math.abs(math.sin(a)) > 0.6 then -- keep the avenue through the hub clear
+				addBush(hub, cframe * CFrame.new(math.cos(a) * 26, 2, math.sin(a) * 26), 2.2)
+			end
 		end
 	else
 		addCloudUnderside(hub, cframe, Config.HubRadius)
@@ -311,23 +316,112 @@ local function buildHub()
 	WorldService.MakeLabel(arenaSign, "🌟 GOLDEN PUFF ARENA 🌟", UDim2.fromOffset(380, 60), 300)
 end
 
-local function buildBridge(fromPoint: Vector3, toPoint: Vector3)
+local function buildBridge(fromPoint: Vector3, toPoint: Vector3, width: number?)
 	local length = (toPoint - fromPoint).Magnitude
 	local middle = (fromPoint + toPoint) / 2
-	newPart(worldFolder, {
+	return newPart(worldFolder, {
 		Name = "Bridge",
-		Size = Vector3.new(8, 1, length),
+		Size = Vector3.new(width or 8, 1, length),
 		CFrame = CFrame.lookAt(middle, toPoint),
 		Color = Color3.fromRGB(160, 110, 70),
 		Material = Enum.Material.WoodPlanks,
 	})
 end
 
-local function buildIsland(index: number, angle: number)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local center = outward * Config.IslandDistance + Vector3.new(0, Config.SkyHeight, 0)
-	-- The island faces the hub: its front (local -Z) points to the middle.
-	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
+-- A glowing street lamp (it lights up the avenue at night).
+local function addLamp(parent: Instance, base: CFrame)
+	newPart(parent, {
+		Name = "LampPost",
+		Size = Vector3.new(0.8, 9, 0.8),
+		CFrame = base * CFrame.new(0, 4.5, 0),
+		Color = Color3.fromRGB(90, 95, 130),
+		Material = Enum.Material.Metal,
+	})
+	local bulb = newPart(parent, {
+		Name = "LampBulb",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 2,
+		CFrame = base * CFrame.new(0, 9.6, 0),
+		Color = Color3.fromRGB(255, 235, 170),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 225, 160)
+	light.Range = 18
+	light.Brightness = 1.2
+	light.Parent = bulb
+end
+
+-- The Cloud Avenue: a wide road from end to end through the hub, with a
+-- round plaza at each end where three bridges lead to the worlds.
+local function buildAvenue()
+	local avenue = Instance.new("Model")
+	avenue.Name = "CloudAvenue"
+	avenue.Parent = worldFolder
+	local y = Config.SkyHeight
+	local half = Config.AvenueWidth / 2
+	for _, side in { -1, 1 } do
+		local from = Config.HubRadius - 4
+		local to = Config.AvenueEnd - 24
+		local length = to - from
+		local middleX = side * (from + to) / 2
+		newPart(avenue, {
+			Name = "Road",
+			Size = Vector3.new(length, 4, Config.AvenueWidth),
+			CFrame = CFrame.new(middleX, y, 0),
+			Color = GRASS,
+			Material = Enum.Material.Grass,
+		})
+		newPart(avenue, {
+			Name = "Path",
+			Size = Vector3.new(length, 0.2, 14),
+			CFrame = CFrame.new(middleX, y + 2.05, 0),
+			Color = Color3.fromRGB(240, 228, 200),
+			Material = Enum.Material.Cobblestone,
+			CanCollide = false,
+		})
+		-- Puffy clouds underneath, and lamps along both edges
+		for x = from + 10, to - 5, 24 do
+			local size = 20 + (x % 3) * 4
+			newPart(avenue, {
+				Name = "Cloud",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(size * 1.3, size * 0.7, size),
+				CFrame = CFrame.new(side * x, y - size * 0.3, (x % 2 - 0.5) * 6),
+				Color = CLOUD_WHITE,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			})
+		end
+		for x = from + 20, to, 47.5 do
+			for _, edge in { -1, 1 } do
+				addLamp(avenue, CFrame.new(side * x, y + 2, edge * (half - 1.5)))
+			end
+		end
+
+		-- End plaza
+		local plaza = CFrame.new(side * Config.AvenueEnd, y, 0)
+		local ground = flatDisc(avenue, plaza, 30, 4, { Name = "Plaza", Color = CLOUD_WHITE })
+		if not islandBody(avenue, plaza, 30, ground, GRASS, ROCK) then
+			addCloudUnderside(avenue, plaza, 30)
+		end
+		local sign = invisiblePart(avenue, plaza * CFrame.new(0, 22, 0))
+		WorldService.MakeLabel(sign, "🌈 WORLDS 🌈", UDim2.fromOffset(300, 70), 400)
+	end
+end
+
+-- How a pad looks: open pads glow blue, locked ones are faded grey.
+local OPEN_PAD = Color3.fromRGB(170, 215, 255)
+local LOCKED_PAD = Color3.fromRGB(120, 125, 140)
+
+local function buildIsland(index: number)
+	local layout = Config.IslandLayout(index)
+	local center = layout.center
+	-- The island faces the avenue: its front (local -Z) points at the road.
+	local cframe = layout.cframe
 	local function onTop(x: number, z: number, height: number)
 		return cframe * CFrame.new(x, 2 + height, z)
 	end
@@ -339,17 +433,15 @@ local function buildIsland(index: number, angle: number)
 
 	local ground = flatDisc(model, cframe, Config.IslandRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
 	if islandBody(model, cframe, Config.IslandRadius, ground, GRASS, ROCK) then
-		-- Trees, bushes and boulders around the edge (kept clear of pads, eggs and the bridge)
+		-- Trees, bushes and boulders around the edge (kept clear of pads, eggs and the entrance)
 		local k = Config.IslandRadius / 40
-		for _, spot in
-			{ { -30, 22 }, { 30, 24 }, { -12, 33 }, { 14, 33 }, { -34, 2 }, { 34, -4 }, { -22, -30 }, { 27, -27 } }
-		do
+		for _, spot in { { -34, 14 }, { 34, 16 }, { -33, -4 }, { 34, -6 }, { -24, -28 }, { 26, -27 } } do
 			addTree(model, onTop(spot[1] * k, spot[2] * k, 0), 2.6 + (spot[1] % 3) * 0.3)
 		end
-		for _, spot in { { -36, 12 }, { 36, 12 }, { 0, 35 }, { -16, -35 }, { 16, -35 }, { -36, -12 } } do
+		for _, spot in { { -36, 4 }, { 36, 4 }, { -15, -34 }, { 15, -34 }, { -30, 24 }, { 30, 26 } } do
 			addBush(model, onTop(spot[1] * k, spot[2] * k, 0), 2.4)
 		end
-		for _, spot in { { 37, 5 }, { -8, 36 }, { 33, -16 } } do
+		for _, spot in { { 37, -16 }, { -37, -16 } } do
 			addBoulder(model, onTop(spot[1] * k, spot[2] * k, 0), 1.6)
 		end
 	else
@@ -367,6 +459,7 @@ local function buildIsland(index: number, angle: number)
 		cframe = cframe,
 		owner = nil,
 		slots = {},
+		pads = {},
 		ownerPrompts = {},
 		puffFolder = puffFolder,
 		locked = false,
@@ -374,15 +467,16 @@ local function buildIsland(index: number, angle: number)
 		lockToken = 0,
 	}
 
-	-- Puff pads: two rows of five at the back of the island.
-	for slot = 1, Config.SlotsPerIsland do
+	-- Puff pads: four rows of five behind the eggs. The first BaseSlots are
+	-- open, the rest unlock with the Storage upgrade.
+	for slot = 1, Config.MaxSlots do
 		local row = (slot - 1) // 5
 		local column = (slot - 1) % 5
-		local x = -20 + column * 10
-		local z = 8 + row * 12
-		flatDisc(model, onTop(x, z, 0.3), 3, 0.6, {
+		local x = -22 + column * 11
+		local z = 1 + row * 9
+		island.pads[slot] = flatDisc(model, onTop(x, z, 0.3), 3, 0.6, {
 			Name = "Pad" .. slot,
-			Color = Color3.fromRGB(170, 215, 255),
+			Color = OPEN_PAD,
 			Material = Enum.Material.Neon,
 			Transparency = 0.3,
 			CanCollide = false,
@@ -390,12 +484,26 @@ local function buildIsland(index: number, angle: number)
 		island.slots[slot] = onTop(x, z, 0.6)
 	end
 
-	-- Spawn point
+	-- "Buy Storage" sits on the first locked pad
+	island.storageAnchor = newPart(model, {
+		Name = "StorageButton",
+		Size = Vector3.new(5, 1, 5),
+		CFrame = island.slots[Config.BaseSlots + 1] * CFrame.new(0, 0.5, 0),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	island.storageLabel = WorldService.MakeLabel(island.storageAnchor, "", UDim2.fromOffset(150, 50), 60)
+	island.storageLabel.Parent.StudsOffset = Vector3.new(0, 3, 0)
+	island.storagePrompt =
+		WorldService.MakePrompt(island.storageAnchor, "Storage", "Buy Storage", "+1 Puff pad", "Owner")
+	table.insert(island.ownerPrompts, island.storagePrompt)
+
+	-- Spawn point, just inside the entrance
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(6, 1, 6)
-	spawn.CFrame = onTop(0, -4, 0.5)
+	spawn.CFrame = onTop(0, -10, 0.5)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Color = Color3.fromRGB(255, 255, 255)
@@ -403,7 +511,8 @@ local function buildIsland(index: number, angle: number)
 	spawn.Parent = model
 	island.spawn = spawn
 
-	-- Egg machines (only the normal eggs; world and night eggs live elsewhere)
+	-- Egg machines on the left of the entrance (only the normal eggs; world
+	-- and night eggs live elsewhere)
 	local islandEggs = {}
 	for _, egg in Config.Eggs do
 		if not egg.zone and not egg.nightOnly then
@@ -411,23 +520,23 @@ local function buildIsland(index: number, angle: number)
 		end
 	end
 	for i, egg in islandEggs do
-		local x = -28 + (i - 1) * 9
+		local x = -31 + (i - 1) * 8.5
 		local pedestal = newPart(model, {
 			Name = egg.name,
 			Size = Vector3.new(5, 3, 5),
-			CFrame = onTop(x, -18, 1.5),
+			CFrame = onTop(x, -16, 1.5),
 			Color = Color3.fromRGB(90, 120, 200),
 		})
-		newPart(model, {
-			Name = "Egg",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(3, 3, 3),
-			CFrame = onTop(x, -18, 4.5),
-			Color = egg.color,
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		local label = invisiblePart(model, onTop(x, -18, 8))
+		local stand = EggModel.Stand(pedestal.Size, pedestal.Color)
+		if stand then
+			stand.CFrame = pedestal.CFrame
+			stand.Parent = model
+			pedestal.Transparency = 1
+		end
+		local eggModel = EggModel.Build(egg.color, 3.6)
+		eggModel:PivotTo(onTop(x, -16, 4.8) * CFrame.Angles(0, i, 0))
+		eggModel.Parent = model
+		local label = invisiblePart(model, onTop(x, -16, 8.5))
 		WorldService.MakeLabel(
 			label,
 			egg.name .. "\n" .. Format.Short(egg.price) .. " coins",
@@ -446,15 +555,15 @@ local function buildIsland(index: number, angle: number)
 		table.insert(island.ownerPrompts, prompt)
 	end
 
-	-- Lock button
+	-- Lock button on the right of the entrance
 	local lockButton = newPart(model, {
 		Name = "LockButton",
 		Size = Vector3.new(4, 3, 4),
-		CFrame = onTop(22, -18, 1.5),
+		CFrame = onTop(24, -16, 1.5),
 		Color = Color3.fromRGB(80, 200, 255),
 		Material = Enum.Material.Neon,
 	})
-	local lockLabelAnchor = invisiblePart(model, onTop(22, -18, 6))
+	local lockLabelAnchor = invisiblePart(model, onTop(24, -16, 6))
 	WorldService.MakeLabel(
 		lockLabelAnchor,
 		"LOCK\n" .. Config.LockDuration .. "s shield",
@@ -479,16 +588,52 @@ local function buildIsland(index: number, angle: number)
 		CastShadow = false,
 	})
 
-	-- Name sign
-	local signAnchor = invisiblePart(model, onTop(0, 14, 16))
+	-- Entrance arch facing the avenue, with the owner's name on it
+	local archZ = -Config.IslandRadius + 5
+	for _, side in { -1, 1 } do
+		newPart(model, {
+			Name = "ArchPillar",
+			Size = Vector3.new(2, 11, 2),
+			CFrame = onTop(side * 8, archZ, 5.5),
+			Color = Color3.fromRGB(250, 250, 255),
+			Material = Enum.Material.Marble,
+		})
+	end
+	newPart(model, {
+		Name = "ArchTop",
+		Size = Vector3.new(19, 2, 2.6),
+		CFrame = onTop(0, archZ, 12),
+		Color = Color3.fromRGB(130, 190, 255),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	local signAnchor = invisiblePart(model, onTop(0, archZ, 16))
 	island.sign = WorldService.MakeLabel(signAnchor, "", UDim2.fromOffset(320, 60), 300)
 
-	-- Bridge from the hub to the front of this island
-	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
-	local islandEdge = center - outward * (Config.IslandRadius - 2) + Vector3.new(0, 1.5, 0)
-	buildBridge(hubEdge, islandEdge)
+	-- A short, wide ramp from the avenue to the entrance
+	local roadEdge = Vector3.new(center.X, Config.SkyHeight + 1.5, layout.row * (Config.AvenueWidth / 2 - 2))
+	local islandEdge = (cframe * CFrame.new(0, 1.5, -Config.IslandRadius + 2)).Position
+	buildBridge(roadEdge, islandEdge, 16)
 
 	table.insert(WorldService.Islands, island)
+	WorldService.SetCapacity(island, Config.BaseSlots, nil)
+end
+
+-- Shows which pads are open, and puts the "Buy Storage" button on the next locked one.
+function WorldService.SetCapacity(island, capacity: number, nextCost: number?)
+	for slot, pad in island.pads do
+		local open = slot <= capacity
+		pad.Color = if open then OPEN_PAD else LOCKED_PAD
+		pad.Material = if open then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		pad.Transparency = if open then 0.3 else 0.6
+	end
+	local nextSlot = capacity + 1
+	local canBuy = island.owner ~= nil and nextCost ~= nil and island.slots[nextSlot] ~= nil
+	if island.slots[nextSlot] then
+		island.storageAnchor.CFrame = island.slots[nextSlot] * CFrame.new(0, 0.5, 0)
+	end
+	island.storagePrompt:SetAttribute("Open", canBuy)
+	island.storagePrompt.ObjectText = if nextCost then Format.Short(nextCost) .. " coins" else ""
+	island.storageLabel.Text = if canBuy then "🔒 +1 Storage\n" .. Format.Short(nextCost :: number) else ""
 end
 
 -- An egg machine anyone can use (in a world or at the hub). Puffs still go to your island.
@@ -500,20 +645,21 @@ local function buildPublicEgg(parent: Instance, egg, cframe: CFrame)
 		Color = Color3.fromRGB(60, 60, 80),
 		Material = Enum.Material.Slate,
 	})
-	local eggPart = newPart(parent, {
-		Name = "Egg",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(5, 5, 5),
-		CFrame = cframe * CFrame.new(0, 6.5, 0),
-		Color = egg.color,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
+	local stand = EggModel.Stand(pedestal.Size, Color3.fromRGB(75, 75, 105))
+	if stand then
+		stand.CFrame = pedestal.CFrame
+		stand.Parent = parent
+		pedestal.Transparency = 1
+	end
+	local eggModel = EggModel.Build(egg.color, 6)
+	eggModel.Name = egg.name .. " Egg"
+	eggModel:PivotTo(cframe * CFrame.new(0, 7, 0))
+	eggModel.Parent = parent
 	local light = Instance.new("PointLight")
 	light.Color = egg.color
 	light.Range = 16
 	light.Brightness = 2
-	light.Parent = eggPart
+	light.Parent = eggModel.PrimaryPart
 
 	local label = invisiblePart(parent, cframe * CFrame.new(0, 12, 0))
 	WorldService.MakeLabel(
@@ -535,7 +681,7 @@ local function buildPublicEgg(parent: Instance, egg, cframe: CFrame)
 	if egg.nightOnly then
 		prompt:SetAttribute("NightOnly", true)
 	end
-	return eggPart, label
+	return eggModel, label
 end
 
 -- What each world looks like.
@@ -737,11 +883,13 @@ end
 local function buildZone(zoneId: string)
 	local zone = Config.Zones[zoneId]
 	local colors = THEMES[zone.theme]
-	local angle = math.rad(zone.angle)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local layout = Config.ZoneLayout(zoneId)
+	local outward = layout.outward
 	local radius = 55
-	local center = outward * Config.ZoneDistance + Vector3.new(0, Config.SkyHeight, 0)
-	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
+	local center = layout.center
+	-- The world faces its plaza: its front (local -Z) points back along the bridge.
+	local cframe = CFrame.lookAt(center, layout.plaza)
+	zoneSpots[zoneId] = cframe * CFrame.new(0, 6, -radius + 10) * CFrame.Angles(0, math.pi, 0)
 
 	local model = Instance.new("Model")
 	model.Name = zone.name
@@ -795,12 +943,12 @@ local function buildZone(zoneId: string)
 	end
 
 	-- Bridge from the hub, with a glowing gate at the start
-	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
+	local plazaEdge = layout.plaza + outward * 27 + Vector3.new(0, 1.5, 0)
 	local zoneEdge = center - outward * (radius - 2) + Vector3.new(0, 1.5, 0)
-	buildBridge(hubEdge, zoneEdge)
+	buildBridge(plazaEdge, zoneEdge, 12)
 
 	-- A big portal on the bridge. Unlock it and it shatters (on your screen).
-	local gatePosition = outward * Config.GateDistance + Vector3.new(0, Config.SkyHeight + 10, 0)
+	local gatePosition = layout.gate + Vector3.new(0, 10, 0)
 	local gateFrame = CFrame.lookAt(gatePosition, gatePosition + outward)
 	local portal = Instance.new("Model")
 	portal.Name = zone.name .. " Portal"
@@ -937,11 +1085,11 @@ local function buildCloudSea()
 end
 
 -- The Moon Egg on the hub: it only glows (and works) at night.
-local moonEgg: BasePart? = nil
+local moonEgg: Model? = nil
 local function buildMoonAltar()
 	for _, egg in Config.Eggs do
 		if egg.nightOnly then
-			local angle = math.rad(165) -- between two bridges
+			local angle = math.rad(90) -- south side of the hub, off the avenue
 			local position = Vector3.new(math.cos(angle) * 32, Config.SkyHeight + 2, math.sin(angle) * 32)
 			moonEgg = buildPublicEgg(worldFolder, egg, CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 		end
@@ -951,7 +1099,11 @@ end
 local function setNight(isNight: boolean)
 	Workspace:SetAttribute("IsNight", isNight)
 	if moonEgg then
-		moonEgg.Transparency = if isNight then 0 else 0.85
+		for _, part in moonEgg:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= "Core" then
+				part.Transparency = if isNight then 0 else 0.85
+			end
+		end
 	end
 end
 
@@ -999,8 +1151,9 @@ function WorldService.Init(_ctx)
 
 	setupSky()
 	buildHub()
+	buildAvenue()
 	for index = 1, Config.MaxIslands do
-		buildIsland(index, (index - 1) / Config.MaxIslands * math.pi * 2)
+		buildIsland(index)
 	end
 	for zoneId in Config.Zones do
 		buildZone(zoneId)
@@ -1041,6 +1194,22 @@ function WorldService.Release(player: Player)
 	for _, prompt in island.ownerPrompts do
 		prompt:SetAttribute("OwnerId", 0)
 	end
+	WorldService.SetCapacity(island, Config.BaseSlots, nil)
+end
+
+-- Where the Travel buttons take you: "Home", "Hub", or a world you unlocked.
+function WorldService.TeleportSpot(player: Player, target: string): CFrame?
+	if target == "Home" then
+		local island = ownerOf[player]
+		return island and island.spawn.CFrame * CFrame.new(0, 4, 0)
+	elseif target == "Hub" then
+		local hub = worldFolder:FindFirstChild("Hub")
+		local spawn = hub and hub:FindFirstChild("HubSpawn")
+		return spawn and spawn.CFrame * CFrame.new(0, 4, 0)
+	elseif Config.Zones[target] and player:GetAttribute("Unlocked_" .. target) then
+		return zoneSpots[target]
+	end
+	return nil
 end
 
 function WorldService.GetIsland(player: Player)

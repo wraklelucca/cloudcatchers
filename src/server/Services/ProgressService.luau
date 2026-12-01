@@ -89,6 +89,9 @@ function ProgressService.BuyUpgrade(player: Player, upgradeId: any)
 	data.upgrades[upgradeId] = level + 1
 	player:SetAttribute("Upgrade_" .. upgradeId, level + 1)
 	ProgressService.ApplySpeed(player)
+	if upgradeId == "Storage" then
+		ctx.Puffs.RefreshCapacity(player)
+	end
 	ctx.Notify(player, upgrade.name .. " upgraded to level " .. (level + 1) .. "!", GREEN)
 end
 
@@ -157,6 +160,40 @@ function ProgressService.UnlockZone(player: Player, zoneId: any)
 	ctx.Remotes.Fx:FireClient(player, "Unlock", Vector3.zero, nil, nil, zoneId)
 end
 
+------------------------------------------------------------------
+-- Travel buttons: home, the hub, or a world you unlocked
+------------------------------------------------------------------
+local lastTeleport = {} -- [Player] = time
+
+function ProgressService.Teleport(player: Player, target: any)
+	if type(target) ~= "string" then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	-- No teleporting home with a snatched Puff or the Golden Puff!
+	if ctx.Steal.IsCarrying(player) or ctx.Golden.IsCarrying(player) then
+		ctx.Notify(player, "You can't teleport while carrying a Puff. Run!", RED)
+		return
+	end
+	local now = os.clock()
+	if now - (lastTeleport[player] or -math.huge) < Config.TeleportCooldown then
+		return
+	end
+	local destination = ctx.World.TeleportSpot(player, target)
+	if not destination then
+		if Config.Zones[target] then
+			ctx.Notify(player, "Unlock " .. Config.Zones[target].name .. " at its portal first!", RED)
+		end
+		return
+	end
+	lastTeleport[player] = now
+	character:PivotTo(destination)
+end
+
 -- Copies saved progress onto the Player so their screen can show it.
 function ProgressService.LoadPlayer(player: Player)
 	local data = ctx.Data.Get(player)
@@ -182,6 +219,7 @@ end
 
 function ProgressService.OnPlayerRemoving(player: Player)
 	lastRequest[player] = nil
+	lastTeleport[player] = nil
 end
 
 function ProgressService.Init(context)
@@ -189,6 +227,7 @@ function ProgressService.Init(context)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	remotes:WaitForChild("BuyUpgrade").OnServerEvent:Connect(ProgressService.BuyUpgrade)
 	remotes:WaitForChild("ClaimIndex").OnServerEvent:Connect(ProgressService.ClaimIndex)
+	remotes:WaitForChild("Teleport").OnServerEvent:Connect(ProgressService.Teleport)
 	remotes:WaitForChild("Sprint").OnServerEvent:Connect(function(player: Player, on: any)
 		if type(on) ~= "boolean" or player:GetAttribute("Sprinting") == on then
 			return

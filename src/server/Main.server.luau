@@ -24,7 +24,7 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
-for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx" } do
+for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx", "Teleport" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
@@ -142,6 +142,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		Golden.TryGrab(player)
 	elseif kind == "Unlock" then
 		Progress.UnlockZone(player, prompt:GetAttribute("ZoneId"))
+	elseif kind == "Storage" and isOwner then
+		Progress.BuyUpgrade(player, "Storage")
 	elseif kind == "Lock" and isOwner then
 		Steal.TryLock(player)
 	elseif kind == "Sell" and isOwner then

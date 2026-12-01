@@ -1,21 +1,35 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX00000005"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000006"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000004"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers game settings.
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX00000006"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000007"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000005"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers game settings.
 -- Change the numbers here to tune the game. No other file needs to change.
 
 local Config = {}
 
 -- World
 Config.MaxIslands = 12 -- set the server's max players to this too
-Config.SlotsPerIsland = 10
+Config.BaseSlots = 8 -- Puffs each island holds at the start
+Config.MaxSlots = 20 -- Puffs an island holds with every Storage upgrade
 Config.SkyHeight = 150 -- how high the islands float
 Config.HubRadius = 48 -- size of the middle island (the Golden Puff arena)
 Config.IslandRadius = 40 -- size of each player island
-Config.IslandDistance = 215 -- distance from the middle to each island
-Config.ZoneDistance = 400 -- distance from the middle to each world
-Config.GateDistance = 110 -- where each world's portal stands on its bridge
+
+-- Map layout: a long Cloud Avenue runs east to west through the hub. The
+-- islands line both sides of it (3 + 3 on each side of the hub), each one
+-- a few steps from the road. The worlds fan out from both ends.
+Config.AvenueWidth = 40
+Config.IslandSpacing = 95 -- distance between neighbouring islands along the avenue
+Config.IslandFirstX = 72 -- distance from the hub to the closest islands
+Config.IslandRowOffset = 68 -- distance from the avenue's middle line to the island centres
+Config.AvenueEnd = 340 -- where the avenue ends in a plaza with three portals
+Config.ZoneDistance = 185 -- distance from an end plaza to each of its worlds
+Config.GateDistance = 70 -- where each world's portal stands on its bridge
+Config.TeleportCooldown = 3
 
 -- Economy
 Config.StartingCoins = 50
-Config.SellMultiplier = 20 -- a Puff sells for (income per second x this)
+Config.SellMultiplier = 30 -- a Puff sells for (income per second x this)
+-- How many seconds a common Puff takes to pay back its egg. Later eggs take
+-- a bit longer, so each new egg is a goal and not instant.
+Config.PaybackSeconds = 60
+Config.PaybackGrowth = 1.45 -- per egg tier
 
 -- Movement
 Config.NormalWalkSpeed = 16
@@ -57,21 +71,21 @@ Config.NightSeconds = 120
 Config.NightIncomeMultiplier = 2
 
 -- Worlds you unlock with coins. Their eggs are hatched there; the Puffs go to your island.
--- angle = where the world floats around the hub (degrees).
+-- side = which end of the avenue (1 = east, -1 = west), fan = left, middle or right portal there.
 Config.Zones = {
-	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 15, theme = "Ember" },
-	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 75, theme = "Frost" },
-	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 135, theme = "Candy" },
-	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 195, theme = "Cosmic" },
-	Storm = { name = "Storm Clouds", unlockCost = 12000000000, angle = 255, theme = "Storm" },
-	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, angle = 315, theme = "Rainbow" },
+	Ember = { name = "Ember Clouds", unlockCost = 25000, side = 1, fan = -1, theme = "Ember" },
+	Frost = { name = "Frost Clouds", unlockCost = 600000, side = 1, fan = 0, theme = "Frost" },
+	Candy = { name = "Candy Clouds", unlockCost = 15000000, side = 1, fan = 1, theme = "Candy" },
+	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, side = -1, fan = -1, theme = "Cosmic" },
+	Storm = { name = "Storm Clouds", unlockCost = 12000000000, side = -1, fan = 0, theme = "Storm" },
+	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, side = -1, fan = 1, theme = "Rainbow" },
 }
 
 --[[
 	Eggs and the Puffs inside them.
 	Each egg has 5 Puffs, from most to least common. Their rarity, coins per
-	second and size are worked out automatically from the egg's tier and
-	baseIncome, so adding a Puff only needs a name, colours and traits.
+	second and size are worked out automatically from the egg's price and
+	tier, so adding a Puff only needs a name, colours and traits.
 
 	Traits (little extras on the model): ears, catEars, horns, wings, crown,
 	halo, antenna, spots, tail, flame, frost, stars, bow, shades, gem
@@ -83,7 +97,6 @@ Config.Eggs = {
 		name = "Cloud Egg",
 		price = 50,
 		tier = 1,
-		baseIncome = 1,
 		color = Color3.fromRGB(235, 245, 255),
 		puffs = {
 			{ "Fluff", "Fluff Puff", Color3.fromRGB(250, 250, 255), Color3.fromRGB(255, 170, 190), {} },
@@ -104,7 +117,6 @@ Config.Eggs = {
 		name = "Sky Egg",
 		price = 750,
 		tier = 2,
-		baseIncome = 4,
 		color = Color3.fromRGB(130, 200, 255),
 		puffs = {
 			{ "Sunny", "Sunny Puff", Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 160, 40), { "shades" } },
@@ -125,7 +137,6 @@ Config.Eggs = {
 		name = "Star Egg",
 		price = 8000,
 		tier = 3,
-		baseIncome = 15,
 		color = Color3.fromRGB(255, 215, 90),
 		puffs = {
 			{ "Twinkle", "Twinkle Puff", Color3.fromRGB(255, 250, 200), Color3.fromRGB(255, 220, 90), { "stars" } },
@@ -153,7 +164,6 @@ Config.Eggs = {
 		name = "Moon Egg",
 		price = 25000,
 		tier = 3,
-		baseIncome = 40,
 		nightOnly = true,
 		color = Color3.fromRGB(220, 230, 255),
 		puffs = {
@@ -176,7 +186,6 @@ Config.Eggs = {
 		name = "Ember Egg",
 		price = 40000,
 		tier = 4,
-		baseIncome = 60,
 		zone = "Ember",
 		color = Color3.fromRGB(255, 110, 40),
 		puffs = {
@@ -204,7 +213,6 @@ Config.Eggs = {
 		name = "Volcano Egg",
 		price = 250000,
 		tier = 5,
-		baseIncome = 200,
 		zone = "Ember",
 		color = Color3.fromRGB(200, 40, 30),
 		puffs = {
@@ -245,7 +253,6 @@ Config.Eggs = {
 		name = "Frost Egg",
 		price = 900000,
 		tier = 5,
-		baseIncome = 600,
 		zone = "Frost",
 		color = Color3.fromRGB(170, 230, 255),
 		puffs = {
@@ -273,7 +280,6 @@ Config.Eggs = {
 		name = "Aurora Egg",
 		price = 6000000,
 		tier = 6,
-		baseIncome = 2500,
 		zone = "Frost",
 		color = Color3.fromRGB(110, 255, 200),
 		puffs = {
@@ -314,7 +320,6 @@ Config.Eggs = {
 		name = "Candy Egg",
 		price = 25000000,
 		tier = 6,
-		baseIncome = 9000,
 		zone = "Candy",
 		color = Color3.fromRGB(255, 160, 210),
 		puffs = {
@@ -348,7 +353,6 @@ Config.Eggs = {
 		name = "Sugar Rush Egg",
 		price = 180000000,
 		tier = 7,
-		baseIncome = 40000,
 		zone = "Candy",
 		color = Color3.fromRGB(255, 90, 200),
 		puffs = {
@@ -377,7 +381,6 @@ Config.Eggs = {
 		name = "Cosmic Egg",
 		price = 700000000,
 		tier = 7,
-		baseIncome = 150000,
 		zone = "Cosmic",
 		color = Color3.fromRGB(90, 70, 200),
 		puffs = {
@@ -411,7 +414,6 @@ Config.Eggs = {
 		name = "Galaxy Egg",
 		price = 5000000000,
 		tier = 8,
-		baseIncome = 700000,
 		zone = "Cosmic",
 		color = Color3.fromRGB(200, 80, 255),
 		puffs = {
@@ -452,7 +454,6 @@ Config.Eggs = {
 		name = "Storm Egg",
 		price = 30000000000,
 		tier = 9,
-		baseIncome = 3500000,
 		zone = "Storm",
 		color = Color3.fromRGB(90, 110, 170),
 		puffs = {
@@ -492,7 +493,6 @@ Config.Eggs = {
 		name = "Thunder Egg",
 		price = 220000000000,
 		tier = 9,
-		baseIncome = 16000000,
 		zone = "Storm",
 		color = Color3.fromRGB(255, 225, 70),
 		puffs = {
@@ -539,7 +539,6 @@ Config.Eggs = {
 		name = "Prism Egg",
 		price = 1500000000000,
 		tier = 10,
-		baseIncome = 90000000,
 		zone = "Rainbow",
 		color = Color3.fromRGB(140, 255, 200),
 		puffs = {
@@ -579,7 +578,6 @@ Config.Eggs = {
 		name = "Rainbow Egg",
 		price = 12000000000000,
 		tier = 10,
-		baseIncome = 500000000,
 		zone = "Rainbow",
 		color = Color3.fromRGB(255, 120, 200),
 		puffs = {
@@ -622,11 +620,70 @@ Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 
+-- Rounds a coin amount to a tidy number (2 significant digits, at least 1).
+function Config.Nice(n: number): number
+	if n < 10 then
+		return math.max(1, math.floor(n + 0.5))
+	end
+	local digits = math.floor(math.log10(n)) - 1
+	local unit = 10 ^ digits
+	return math.floor(n / unit + 0.5) * unit
+end
+
+-- Every hatched Puff also rolls a size. Bigger Puffs earn more coins.
+Config.SizeOrder = { "Tiny", "Normal", "Big", "Huge", "Giant" }
+Config.Sizes = {
+	Tiny = { name = "Tiny", odds = 18, scale = 0.7, multiplier = 0.6, color = Color3.fromRGB(200, 220, 255) },
+	Normal = { name = "", odds = 56, scale = 1, multiplier = 1, color = Color3.fromRGB(255, 255, 255) },
+	Big = { name = "Big", odds = 18, scale = 1.3, multiplier = 2, color = Color3.fromRGB(140, 230, 140) },
+	Huge = { name = "Huge", odds = 6.5, scale = 1.6, multiplier = 4, color = Color3.fromRGB(255, 180, 70) },
+	Giant = { name = "Giant", odds = 1.5, scale = 1.9, multiplier = 10, color = Color3.fromRGB(255, 90, 90) },
+}
+
+-- Mutations: a rare special version of a Puff with its own look and a big
+-- coin boost. They are twice as likely at night.
+Config.MutationOrder = { "Golden", "Diamond", "Rainbow", "Void" }
+Config.Mutations = {
+	Golden = { name = "Golden", chance = 4, multiplier = 3, color = Color3.fromRGB(255, 200, 40) },
+	Diamond = { name = "Diamond", chance = 1.5, multiplier = 6, color = Color3.fromRGB(150, 235, 255) },
+	Rainbow = { name = "Rainbow", chance = 0.6, multiplier = 10, color = Color3.fromRGB(255, 120, 220) },
+	Void = { name = "Void", chance = 0.2, multiplier = 25, color = Color3.fromRGB(150, 60, 255) },
+}
+Config.NightMutationBoost = 2
+
+-- Coins per second for one Puff, counting its size and mutation.
+function Config.PuffIncome(id: string, size: string?, mutation: string?): number
+	local info = Config.Puffs[id]
+	if not info then
+		return 0
+	end
+	local sizeInfo = Config.Sizes[size or "Normal"] or Config.Sizes.Normal
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	return info.income * sizeInfo.multiplier * (if mutationInfo then mutationInfo.multiplier else 1)
+end
+
+-- "Huge Golden Kitty Puff"
+function Config.PuffName(id: string, size: string?, mutation: string?): string
+	local info = Config.Puffs[id]
+	local parts = {}
+	local sizeInfo = Config.Sizes[size or "Normal"]
+	if sizeInfo and sizeInfo.name ~= "" then
+		table.insert(parts, sizeInfo.name)
+	end
+	if mutation and Config.Mutations[mutation] then
+		table.insert(parts, Config.Mutations[mutation].name)
+	end
+	table.insert(parts, if info then info.name else id)
+	return table.concat(parts, " ")
+end
+
 -- Build Config.Puffs and each egg's odds from the tables above.
 Config.Puffs = {}
 for _, egg in Config.Eggs do
 	egg.odds = {}
 	local firstRarity = math.clamp(egg.tier - 2, 1, 5) -- later eggs start at better rarities
+	-- A common Puff from this egg pays the egg back in PaybackSeconds (more for later eggs)
+	egg.baseIncome = Config.Nice(egg.price / (Config.PaybackSeconds * Config.PaybackGrowth ^ (egg.tier - 1)))
 	for position, entry in egg.puffs do
 		local id, name, color, accent, traits = entry[1], entry[2], entry[3], entry[4], entry[5]
 		local rarity = Config.RarityOrder[math.min(firstRarity + position - 1, #Config.RarityOrder)]
@@ -634,7 +691,7 @@ for _, egg in Config.Eggs do
 			id = id,
 			name = name,
 			rarity = rarity,
-			income = egg.baseIncome * Config.SlotIncome[position],
+			income = Config.Nice(egg.baseIncome * Config.SlotIncome[position]),
 			size = 3 + (position - 1) * 0.4 + (egg.tier - 1) * 0.1,
 			color = color,
 			accent = accent,
@@ -685,6 +742,15 @@ Config.Upgrades = {
 		growth = 2.3,
 		perLevel = 15, -- extra push per level
 	},
+	{
+		id = "Storage",
+		name = "Storage",
+		description = "One more pad on your island for another Puff.",
+		maxLevel = 12, -- BaseSlots + 12 = MaxSlots
+		baseCost = 400,
+		growth = 3.6,
+		perLevel = 1,
+	},
 }
 
 function Config.GetUpgrade(id: string)
@@ -712,6 +778,37 @@ function Config.EggPuffs(egg)
 	return list
 end
 
+-- Where an island sits. The first ones handed out are the closest to the hub.
+-- Islands on the north side face south toward the avenue and the other way round.
+function Config.IslandLayout(index: number)
+	local ring = (index - 1) // 4 -- 0, 1, 2: how far along the avenue
+	local corner = ({ { 1, -1 }, { -1, 1 }, { -1, -1 }, { 1, 1 } })[(index - 1) % 4 + 1]
+	local x = corner[1] * (Config.IslandFirstX + ring * Config.IslandSpacing)
+	local z = corner[2] * Config.IslandRowOffset
+	local center = Vector3.new(x, Config.SkyHeight, z)
+	return {
+		center = center,
+		row = corner[2],
+		-- front (local -Z) faces the avenue
+		cframe = CFrame.lookAt(center, Vector3.new(x, Config.SkyHeight, 0)),
+	}
+end
+
+-- Where a world sits: its end plaza, the direction away from the plaza,
+-- the portal on its bridge and the world's centre.
+function Config.ZoneLayout(zoneId: string)
+	local zone = Config.Zones[zoneId]
+	local plaza = Vector3.new(zone.side * Config.AvenueEnd, Config.SkyHeight, 0)
+	local angle = zone.fan * math.rad(38)
+	local outward = Vector3.new(zone.side * math.cos(angle), 0, math.sin(angle))
+	return {
+		plaza = plaza,
+		outward = outward,
+		gate = plaza + outward * Config.GateDistance,
+		center = plaza + outward * Config.ZoneDistance,
+	}
+end
+
 function Config.GetEgg(id: string)
 	for _, egg in Config.Eggs do
 		if egg.id == id then
@@ -735,7 +832,96 @@ Config.Golden = {
 }
 
 return Config
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Format</string><ProtectedString name="Source"><![CDATA[-- Turns big numbers into short text: 1234 -> "1.2K", 5600000 -> "5.6M".
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">EggModel</string><ProtectedString name="Source"><![CDATA[-- Builds an egg from the egg pieces made in Blender (top and bottom shell
+-- split along a zigzag crack, plus spots), or a plain ball if the place
+-- doesn't have them. Used for the eggs on stands and the hatch animation.
+--
+-- The pieces live in ReplicatedStorage.WorldMeshes at the size of an egg
+-- 2 studs tall. Each one has an "EggOffset" attribute: where its middle sits
+-- from the egg's middle.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EggModel = {}
+
+local PIECES = { "EggBottom", "EggTop", "EggSpotsBottom", "EggSpotsTop" }
+local WHITE = Color3.new(1, 1, 1)
+
+local function setup(part: BasePart)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+end
+
+-- Returns the egg model. Its PrimaryPart "Core" is an invisible part in the
+-- middle of the egg. Pieces are named EggTop, EggBottom, EggSpotsTop and
+-- EggSpotsBottom (only EggBottom when the Blender pieces are missing).
+function EggModel.Build(color: Color3, height: number, material: Enum.Material?): Model
+	local model = Instance.new("Model")
+	model.Name = "Egg"
+	local core = Instance.new("Part")
+	core.Name = "Core"
+	core.Size = Vector3.one * 0.2
+	core.Transparency = 1
+	core.CFrame = CFrame.new()
+	setup(core)
+	core.Parent = model
+	model.PrimaryPart = core
+
+	local folder = ReplicatedStorage:FindFirstChild("WorldMeshes")
+	local scale = height / 2
+	local built = false
+	if folder and folder:FindFirstChild("EggBottom") then
+		for _, name in PIECES do
+			local template = folder:FindFirstChild(name)
+			if template and template:IsA("MeshPart") then
+				local part = template:Clone()
+				part.Size = template.Size * scale
+				part.PivotOffset = CFrame.new()
+				local offset = template:GetAttribute("EggOffset")
+				part.CFrame = CFrame.new(if typeof(offset) == "Vector3" then offset * scale else Vector3.zero)
+				local spots = string.find(name, "Spots") ~= nil
+				part.Color = if spots then color:Lerp(WHITE, 0.7) else color
+				part.Material = material or Enum.Material.SmoothPlastic
+				setup(part)
+				part.Parent = model
+				built = true
+			end
+		end
+	end
+	if not built then
+		local ball = Instance.new("Part")
+		ball.Name = "EggBottom"
+		ball.Shape = Enum.PartType.Ball
+		ball.Size = Vector3.one * height * 0.85
+		ball.Color = color
+		ball.Material = material or Enum.Material.SmoothPlastic
+		ball.CFrame = CFrame.new()
+		setup(ball)
+		ball.Parent = model
+	end
+	return model
+end
+
+-- The round stand an egg sits on, or nil if the place doesn't have it.
+function EggModel.Stand(size: Vector3, color: Color3): MeshPart?
+	local folder = ReplicatedStorage:FindFirstChild("WorldMeshes")
+	local template = folder and folder:FindFirstChild("EggStand")
+	if not template or not template:IsA("MeshPart") then
+		return nil
+	end
+	local part = template:Clone()
+	part.Size = size
+	part.PivotOffset = CFrame.new()
+	part.Color = color
+	part.Anchored = true
+	return part
+end
+
+return EggModel
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">Format</string><ProtectedString name="Source"><![CDATA[-- Turns big numbers into short text: 1234 -> "1.2K", 5600000 -> "5.6M".
 
 local Format = {}
 
@@ -761,7 +947,7 @@ function Format.Short(value: number): string
 end
 
 return Format
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000003"><Properties><string name="Name">PuffModel</string><ProtectedString name="Source"><![CDATA[-- Builds the 3D model of a Puff, with its traits (ears, wings, crown...).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000004"><Properties><string name="Name">PuffModel</string><ProtectedString name="Source"><![CDATA[-- Builds the 3D model of a Puff, with its traits (ears, wings, crown...).
 -- Used by the server for Puffs on islands, and by your screen for the
 -- hatch animation and the Index.
 
@@ -1170,8 +1356,103 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 	return model
 end
 
+local function sparkles(body: BasePart, color: ColorSequence, rate: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "MutationSparkles"
+	emitter.Color = color
+	emitter.LightEmission = 1
+	emitter.Rate = rate
+	emitter.Lifetime = NumberRange.new(0.6, 1.1)
+	emitter.Speed = NumberRange.new(0.5, 2)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.RotSpeed = NumberRange.new(-200, 200)
+	emitter.Parent = body
+	return emitter
+end
+
+-- Gives a Puff its size and mutation: scales it and changes its look.
+function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
+	local body = model.PrimaryPart
+	if not body then
+		return
+	end
+	local sizeInfo = Config.Sizes[size or "Normal"]
+	if sizeInfo and sizeInfo.scale ~= 1 then
+		model:ScaleTo(sizeInfo.scale)
+	end
+	model:SetAttribute("Size", size or "Normal")
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	if not mutationInfo then
+		return
+	end
+	model:SetAttribute("Mutation", mutation)
+	local s = body.Size.X * 0.5
+	local mains = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part:GetAttribute("Main") then
+			table.insert(mains, part)
+		end
+	end
+	if mutation == "Golden" then
+		for _, part in mains do
+			part.Color = part.Color:Lerp(mutationInfo.color, 0.75)
+			part.Material = Enum.Material.Foil
+			part.Reflectance = 0.15
+		end
+		sparkles(body, ColorSequence.new(Color3.fromRGB(255, 240, 150), mutationInfo.color), 8, s * 0.3)
+	elseif mutation == "Diamond" then
+		for _, part in mains do
+			part.Color = Color3.fromRGB(190, 245, 255)
+			part.Material = Enum.Material.Glass
+			part.Reflectance = 0.35
+			part.Transparency = 0.1
+		end
+		sparkles(body, ColorSequence.new(Color3.new(1, 1, 1), mutationInfo.color), 12, s * 0.25)
+	elseif mutation == "Rainbow" then
+		model:SetAttribute("Rainbow", true)
+		sparkles(
+			body,
+			ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+				ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 240, 90)),
+				ColorSequenceKeypoint.new(0.66, Color3.fromRGB(90, 220, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+			}),
+			14,
+			s * 0.3
+		)
+	elseif mutation == "Void" then
+		for _, part in mains do
+			part.Color = Color3.fromRGB(45, 20, 80)
+		end
+		local light = Instance.new("PointLight")
+		light.Color = mutationInfo.color
+		light.Range = s * 6
+		light.Brightness = 2
+		light.Parent = body
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "VoidSmoke"
+		smoke.Color = ColorSequence.new(mutationInfo.color, Color3.fromRGB(10, 0, 30))
+		smoke.LightEmission = 0.5
+		smoke.Rate = 10
+		smoke.Lifetime = NumberRange.new(1, 1.6)
+		smoke.Speed = NumberRange.new(0.5, 1.5)
+		smoke.SpreadAngle = Vector2.new(180, 180)
+		smoke.Size = NumberSequence.new(s * 0.6, s * 1.4)
+		smoke.Transparency = NumberSequence.new(0.4, 1)
+		smoke.ZOffset = -2
+		smoke.Parent = body
+		sparkles(body, ColorSequence.new(Color3.fromRGB(220, 160, 255)), 8, s * 0.25)
+	end
+end
+
 return PuffModel
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000010"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000007"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000011"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000008"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
 -- players joining, respawning and leaving.
 
 local Players = game:GetService("Players")
@@ -1197,7 +1478,7 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
-for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx" } do
+for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx", "Teleport" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
@@ -1315,6 +1596,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 		Golden.TryGrab(player)
 	elseif kind == "Unlock" then
 		Progress.UnlockZone(player, prompt:GetAttribute("ZoneId"))
+	elseif kind == "Storage" and isOwner then
+		Progress.BuyUpgrade(player, "Storage")
 	elseif kind == "Lock" and isOwner then
 		Steal.TryLock(player)
 	elseif kind == "Sell" and isOwner then
@@ -1341,7 +1624,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000F"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX00000010"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
 -- and if they were carrying a Puff, they drop it and it flies home.
 
 local Debris = game:GetService("Debris")
@@ -1547,7 +1830,7 @@ function BonkService.Init(context)
 end
 
 return BonkService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Loads and saves each player's coins and Puffs.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Loads and saves each player's coins and Puffs.
 -- In Roblox Studio, saving only works after you publish the game and turn on
 -- "Enable Studio Access to API Services" in Game Settings > Security.
 
@@ -1733,7 +2016,7 @@ function DataService.SaveAll()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">GoldenService</string><ProtectedString name="Source"><![CDATA[-- The Golden Puff event. Every few minutes a Golden Puff falls into the
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">GoldenService</string><ProtectedString name="Source"><![CDATA[-- The Golden Puff event. Every few minutes a Golden Puff falls into the
 -- middle of the map. Grab it (hold E), carry it to your own island, and win
 -- a random rare Puff. Everyone else can bonk you to make you drop it.
 --
@@ -2024,8 +2307,9 @@ local function deliver(player: Player)
 	if data and ctx.Puffs.FreeSlot(player) then
 		local isNew = not data.discovered[id]
 		ctx.Progress.Discover(player, id, true)
-		ctx.Puffs.AddPuff(player, id)
-		ctx.Remotes.Hatched:FireClient(player, "Golden", id, isNew)
+		local size, mutation = ctx.Puffs.RollExtras()
+		ctx.Puffs.AddPuff(player, id, size, mutation)
+		ctx.Remotes.Hatched:FireClient(player, "Golden", id, isNew, size, mutation)
 	else
 		-- Island full: pay out a big pile of coins instead.
 		local coins = math.max(1000, ctx.Puffs.IncomePerSecond(player) * 600)
@@ -2129,7 +2413,7 @@ function GoldenService.Init(context)
 end
 
 return GoldenService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Shop upgrades (Speed, Bonk Power) and the Puff Index (which Puffs you've
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Shop upgrades (Speed, Bonk Power) and the Puff Index (which Puffs you've
 -- found, and the coin rewards for finding every Puff from an egg).
 --
 -- Progress is shown to the player's own screen through attributes on their
@@ -2220,6 +2504,9 @@ function ProgressService.BuyUpgrade(player: Player, upgradeId: any)
 	data.upgrades[upgradeId] = level + 1
 	player:SetAttribute("Upgrade_" .. upgradeId, level + 1)
 	ProgressService.ApplySpeed(player)
+	if upgradeId == "Storage" then
+		ctx.Puffs.RefreshCapacity(player)
+	end
 	ctx.Notify(player, upgrade.name .. " upgraded to level " .. (level + 1) .. "!", GREEN)
 end
 
@@ -2288,6 +2575,40 @@ function ProgressService.UnlockZone(player: Player, zoneId: any)
 	ctx.Remotes.Fx:FireClient(player, "Unlock", Vector3.zero, nil, nil, zoneId)
 end
 
+------------------------------------------------------------------
+-- Travel buttons: home, the hub, or a world you unlocked
+------------------------------------------------------------------
+local lastTeleport = {} -- [Player] = time
+
+function ProgressService.Teleport(player: Player, target: any)
+	if type(target) ~= "string" then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	-- No teleporting home with a snatched Puff or the Golden Puff!
+	if ctx.Steal.IsCarrying(player) or ctx.Golden.IsCarrying(player) then
+		ctx.Notify(player, "You can't teleport while carrying a Puff. Run!", RED)
+		return
+	end
+	local now = os.clock()
+	if now - (lastTeleport[player] or -math.huge) < Config.TeleportCooldown then
+		return
+	end
+	local destination = ctx.World.TeleportSpot(player, target)
+	if not destination then
+		if Config.Zones[target] then
+			ctx.Notify(player, "Unlock " .. Config.Zones[target].name .. " at its portal first!", RED)
+		end
+		return
+	end
+	lastTeleport[player] = now
+	character:PivotTo(destination)
+end
+
 -- Copies saved progress onto the Player so their screen can show it.
 function ProgressService.LoadPlayer(player: Player)
 	local data = ctx.Data.Get(player)
@@ -2313,6 +2634,7 @@ end
 
 function ProgressService.OnPlayerRemoving(player: Player)
 	lastRequest[player] = nil
+	lastTeleport[player] = nil
 end
 
 function ProgressService.Init(context)
@@ -2320,6 +2642,7 @@ function ProgressService.Init(context)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	remotes:WaitForChild("BuyUpgrade").OnServerEvent:Connect(ProgressService.BuyUpgrade)
 	remotes:WaitForChild("ClaimIndex").OnServerEvent:Connect(ProgressService.ClaimIndex)
+	remotes:WaitForChild("Teleport").OnServerEvent:Connect(ProgressService.Teleport)
 	remotes:WaitForChild("Sprint").OnServerEvent:Connect(function(player: Player, on: any)
 		if type(on) ~= "boolean" or player:GetAttribute("Sprinting") == on then
 			return
@@ -2330,7 +2653,7 @@ function ProgressService.Init(context)
 end
 
 return ProgressService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
 -- selling, and paying out coins every second.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2344,7 +2667,12 @@ local PuffService = {}
 local ctx
 local placed = {} -- [Player] = { [slot] = Model } for Puffs sitting on a pad
 local random = Random.new()
-local lastHatch = {} -- [Player] = time of last hatch
+local hatchBusyUntil = {} -- [Player] = os.clock() time when the hatch animation is done
+
+-- How long one hatch keeps you busy: the egg drops in and shakes before it
+-- opens. The reveal after that can be skipped, so it isn't counted.
+local HATCH_BUSY = 1.9
+local HATCH_BUSY_BIG = 3.0 -- Legendary and up shake longer
 
 local function findEntry(data, slot: number)
 	for index, entry in data.puffs do
@@ -2353,6 +2681,23 @@ local function findEntry(data, slot: number)
 		end
 	end
 	return nil, nil
+end
+
+local function rollFrom(odds)
+	local total = 0
+	for _, weight in odds do
+		total += weight
+	end
+	local pick = random:NextNumber() * total
+	local last = nil
+	for id, weight in odds do
+		last = id
+		pick -= weight
+		if pick <= 0 then
+			return id
+		end
+	end
+	return last
 end
 
 local function addLabel(parent: Instance, text: string, color: Color3, positionY: number)
@@ -2368,24 +2713,32 @@ local function addLabel(parent: Instance, text: string, color: Color3, positionY
 	label.Parent = parent
 end
 
-function PuffService.CreateModel(id: string)
+function PuffService.CreateModel(id: string, size: string?, mutation: string?)
 	local info = Config.Puffs[id]
-	local size = info.size
 	local model = PuffModel.Build(id)
+	PuffModel.Decorate(model, size, mutation)
 	local body = model.PrimaryPart
+	local height = model:GetExtentsSize().Y
+	local income = Config.PuffIncome(id, size, mutation)
+	local mutationInfo = mutation and Config.Mutations[mutation]
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(170, 46)
-	gui.StudsOffset = Vector3.new(0, size + 1.4, 0)
+	gui.Size = UDim2.fromOffset(190, 50)
+	gui.StudsOffset = Vector3.new(0, height / 2 + 1.6, 0)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
 	gui.Parent = body
-	addLabel(gui, info.name, Config.RarityColors[info.rarity], 0)
-	addLabel(gui, "+" .. Format.Short(info.income) .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
+	addLabel(
+		gui,
+		Config.PuffName(id, size, mutation),
+		if mutationInfo then mutationInfo.color else Config.RarityColors[info.rarity],
+		0
+	)
+	addLabel(gui, "+" .. Format.Short(income) .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
 
 	local snatch = Instance.new("ProximityPrompt")
 	snatch.ActionText = "Snatch!"
-	snatch.ObjectText = info.name
+	snatch.ObjectText = Config.PuffName(id, size, mutation)
 	snatch.HoldDuration = 1
 	snatch.KeyboardKeyCode = Enum.KeyCode.E
 	snatch.MaxActivationDistance = 9
@@ -2396,8 +2749,8 @@ function PuffService.CreateModel(id: string)
 	snatch.Parent = body
 
 	local sell = Instance.new("ProximityPrompt")
-	sell.ActionText = "Sell (+" .. Format.Short(info.income * Config.SellMultiplier) .. ")"
-	sell.ObjectText = info.name
+	sell.ActionText = "Sell (+" .. Format.Short(income * Config.SellMultiplier) .. ")"
+	sell.ObjectText = Config.PuffName(id, size, mutation)
 	sell.HoldDuration = 1
 	sell.KeyboardKeyCode = Enum.KeyCode.F
 	sell.GamepadKeyCode = Enum.KeyCode.ButtonY
@@ -2420,15 +2773,15 @@ local function setPromptAttribute(model: Model, name: string, value: any)
 end
 
 -- Puts a Puff model on one of the player's pads.
-function PuffService.Place(player: Player, slot: number, id: string)
+function PuffService.Place(player: Player, slot: number, id: string, size: string?, mutation: string?)
 	local island = ctx.World.GetIsland(player)
 	local info = Config.Puffs[id]
 	if not island or not info or not island.slots[slot] then
 		return nil
 	end
 
-	local model = PuffService.CreateModel(id)
-	model:PivotTo(island.slots[slot] * CFrame.new(0, info.size / 2 + 0.4, 0))
+	local model = PuffService.CreateModel(id, size, mutation)
+	model:PivotTo(island.slots[slot] * CFrame.new(0, model:GetExtentsSize().Y / 2 + 0.4, 0))
 	model:SetAttribute("Slot", slot)
 	setPromptAttribute(model, "OwnerId", player.UserId)
 	setPromptAttribute(model, "Slot", slot)
@@ -2468,12 +2821,37 @@ function PuffService.SetLocked(player: Player, locked: boolean)
 	end
 end
 
+-- How many Puffs the player's island holds (more with the Storage upgrade).
+function PuffService.Capacity(player: Player): number
+	local upgrade = Config.GetUpgrade("Storage")
+	local level = ctx.Progress.Level(player, "Storage")
+	return math.min(Config.BaseSlots + level * upgrade.perLevel, Config.MaxSlots)
+end
+
+-- Shows "7 / 12 Puffs" on the player's screen and the right pads on their island.
+function PuffService.RefreshCapacity(player: Player)
+	local data = ctx.Data.Get(player)
+	if not data then
+		return
+	end
+	local capacity = PuffService.Capacity(player)
+	player:SetAttribute("Capacity", capacity)
+	player:SetAttribute("PuffCount", #data.puffs)
+	local island = ctx.World.GetIsland(player)
+	if island then
+		local upgrade = Config.GetUpgrade("Storage")
+		local level = ctx.Progress.Level(player, "Storage")
+		local cost = if level < upgrade.maxLevel then Config.UpgradeCost(upgrade, level) else nil
+		ctx.World.SetCapacity(island, capacity, cost)
+	end
+end
+
 function PuffService.FreeSlot(player: Player)
 	local data = ctx.Data.Get(player)
 	if not data then
 		return nil
 	end
-	for slot = 1, Config.SlotsPerIsland do
+	for slot = 1, PuffService.Capacity(player) do
 		if not findEntry(data, slot) then
 			return slot
 		end
@@ -2481,17 +2859,46 @@ function PuffService.FreeSlot(player: Player)
 	return nil
 end
 
+-- Rolls a size and maybe a mutation for a newly hatched Puff.
+function PuffService.RollExtras(): (string, string?)
+	local sizeOdds = {}
+	for id, size in Config.Sizes do
+		sizeOdds[id] = size.odds
+	end
+	local size = rollFrom(sizeOdds)
+	local boost = if ctx.World.IsNight() then Config.NightMutationBoost else 1
+	local pick = random:NextNumber() * 100
+	for _, id in Config.MutationOrder do
+		pick -= Config.Mutations[id].chance * boost
+		if pick <= 0 then
+			return size, id
+		end
+	end
+	return size, nil
+end
+
 -- Gives the player a new Puff on their first free pad. Returns the slot, or nil if full.
-function PuffService.AddPuff(player: Player, id: string)
+function PuffService.AddPuff(player: Player, id: string, size: string?, mutation: string?)
 	local data = ctx.Data.Get(player)
 	local slot = PuffService.FreeSlot(player)
 	if not data or not slot then
 		return nil
 	end
-	table.insert(data.puffs, { slot = slot, id = id })
-	PuffService.Place(player, slot, id)
+	table.insert(data.puffs, { slot = slot, id = id, size = size, mutation = mutation })
+	PuffService.Place(player, slot, id, size, mutation)
 	ctx.Progress.Discover(player, id)
+	player:SetAttribute("PuffCount", #data.puffs)
 	return slot
+end
+
+-- The saved size and mutation of the Puff on a pad.
+function PuffService.GetEntry(player: Player, slot: number)
+	local data = ctx.Data.Get(player)
+	if not data then
+		return nil
+	end
+	local _, entry = findEntry(data, slot)
+	return entry
 end
 
 -- Removes a Puff from the player's saved data and destroys its model if it has one.
@@ -2502,6 +2909,7 @@ function PuffService.RemoveEntry(player: Player, slot: number)
 		if index then
 			table.remove(data.puffs, index)
 		end
+		player:SetAttribute("PuffCount", #data.puffs)
 	end
 	local model = PuffService.Detach(player, slot)
 	if model then
@@ -2523,22 +2931,28 @@ function PuffService.LoadPlayer(player: Player)
 		if
 			type(slot) == "number"
 			and slot >= 1
-			and slot <= Config.SlotsPerIsland
+			and slot <= Config.MaxSlots
 			and not used[slot]
 			and Config.Puffs[entry.id]
 		then
 			used[slot] = true
-			table.insert(clean, { slot = slot, id = entry.id })
+			table.insert(clean, {
+				slot = slot,
+				id = entry.id,
+				size = if Config.Sizes[entry.size] then entry.size else nil,
+				mutation = if Config.Mutations[entry.mutation] then entry.mutation else nil,
+			})
 		end
 	end
 	data.puffs = clean
 	for _, entry in clean do
-		PuffService.Place(player, entry.slot, entry.id)
+		PuffService.Place(player, entry.slot, entry.id, entry.size, entry.mutation)
 	end
+	PuffService.RefreshCapacity(player)
 end
 
 function PuffService.UnloadPlayer(player: Player)
-	lastHatch[player] = nil
+	hatchBusyUntil[player] = nil
 	local slots = placed[player]
 	if slots then
 		for _, model in slots do
@@ -2548,28 +2962,14 @@ function PuffService.UnloadPlayer(player: Player)
 	placed[player] = nil
 end
 
-local function rollPuff(odds)
-	local total = 0
-	for _, weight in odds do
-		total += weight
-	end
-	local pick = random:NextNumber() * total
-	local last = nil
-	for id, weight in odds do
-		last = id
-		pick -= weight
-		if pick <= 0 then
-			return id
-		end
-	end
-	return last
-end
-
 function PuffService.Hatch(player: Player, eggId: string)
 	local egg = Config.GetEgg(eggId)
 	local data = ctx.Data.Get(player)
 	if not egg or not data then
 		return
+	end
+	if os.clock() < (hatchBusyUntil[player] or 0) then
+		return -- still opening the last egg
 	end
 	if egg.nightOnly and not ctx.World.IsNight() then
 		ctx.Notify(player, "The " .. egg.name .. " only works at night!", Color3.fromRGB(255, 120, 120))
@@ -2588,33 +2988,41 @@ function PuffService.Hatch(player: Player, eggId: string)
 		return
 	end
 	if not PuffService.FreeSlot(player) then
-		ctx.Notify(player, "Your island is full! Sell a Puff to make room.", Color3.fromRGB(255, 120, 120))
+		ctx.Notify(player, "Your island is full! Sell a Puff or buy more Storage.", Color3.fromRGB(255, 120, 120))
 		return
 	end
-
-	local now = os.clock()
-	if now - (lastHatch[player] or 0) < 1.2 then
-		return
-	end
-	lastHatch[player] = now
 
 	ctx.Data.AddCoins(player, -egg.price)
-	local id = rollPuff(egg.odds)
+	local id = rollFrom(egg.odds)
+	local size, mutation = PuffService.RollExtras()
 	local isNew = not data.discovered[id]
 	ctx.Progress.Discover(player, id, true) -- the hatch animation shows "NEW!" instead of a message
-	PuffService.AddPuff(player, id)
+	PuffService.AddPuff(player, id, size, mutation)
 	local info = Config.Puffs[id]
+	local rank = table.find(Config.RarityOrder, info.rarity) or 1
+
+	-- One egg at a time: no new hatch until this egg has opened on the player's screen.
+	local busyUntil = os.clock() + (if rank >= 5 then HATCH_BUSY_BIG else HATCH_BUSY)
+	hatchBusyUntil[player] = busyUntil
+	player:SetAttribute("Hatching", true)
+	task.delay(busyUntil - os.clock(), function()
+		if hatchBusyUntil[player] == busyUntil then
+			player:SetAttribute("Hatching", false)
+		end
+	end)
+
 	-- The hatch animation plays on the player's screen.
-	ctx.Remotes.Hatched:FireClient(player, egg.id, id, isNew)
+	ctx.Remotes.Hatched:FireClient(player, egg.id, id, isNew, size, mutation)
 
 	-- Tell everyone about the really rare ones.
-	local rank = table.find(Config.RarityOrder, info.rarity) or 1
-	if rank >= 5 then
+	local special = rank >= 5 or mutation == "Rainbow" or mutation == "Void" or size == "Giant"
+	if special then
+		local mutationInfo = mutation and Config.Mutations[mutation]
 		for _, other in game:GetService("Players"):GetPlayers() do
 			ctx.Notify(
 				other,
-				player.DisplayName .. " hatched a " .. info.rarity .. " " .. info.name .. "!",
-				Config.RarityColors[info.rarity]
+				player.DisplayName .. " hatched a " .. info.rarity .. " " .. Config.PuffName(id, size, mutation) .. "!",
+				if mutationInfo then mutationInfo.color else Config.RarityColors[info.rarity]
 			)
 		end
 	end
@@ -2625,16 +3033,17 @@ function PuffService.Sell(player: Player, slot: number)
 	if not model then
 		return
 	end
-	local info = Config.Puffs[model:GetAttribute("PuffId")]
-	if not info then
+	local id = model:GetAttribute("PuffId")
+	local entry = PuffService.GetEntry(player, slot)
+	if not Config.Puffs[id] or not entry then
 		return
 	end
-	local price = info.income * Config.SellMultiplier
+	local price = Config.PuffIncome(id, entry.size, entry.mutation) * Config.SellMultiplier
 	PuffService.RemoveEntry(player, slot)
 	ctx.Data.AddCoins(player, price)
 	ctx.Notify(
 		player,
-		"Sold " .. info.name .. " for " .. Format.Short(price) .. " coins.",
+		"Sold " .. Config.PuffName(id, entry.size, entry.mutation) .. " for " .. Format.Short(price) .. " coins.",
 		Color3.fromRGB(255, 230, 120)
 	)
 end
@@ -2644,10 +3053,8 @@ function PuffService.IncomePerSecond(player: Player)
 	local slots = placed[player]
 	if slots then
 		for _, model in slots do
-			local info = Config.Puffs[model:GetAttribute("PuffId")]
-			if info then
-				total += info.income
-			end
+			local mutation = model:GetAttribute("Mutation")
+			total += Config.PuffIncome(model:GetAttribute("PuffId"), model:GetAttribute("Size"), mutation)
 		end
 	end
 	return total
@@ -2678,7 +3085,7 @@ function PuffService.Init(context)
 end
 
 return PuffService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
 -- when bonked, and the island lock shield. The server checks every step,
 -- so a cheating client can't steal from far away or through a shield.
 
@@ -2691,7 +3098,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local StealService = {}
 
 local ctx
-local carrying = {} -- [thief] = { owner = Player, slot = number, id = string, model = Model }
+local carrying = {} -- [thief] = { owner, slot, id, size, mutation, model }
 local carriedFolder: Folder
 
 local RED = Color3.fromRGB(255, 110, 110)
@@ -2737,7 +3144,7 @@ function StealService.ReturnToOwner(thief: Player, reason: string?)
 	end
 	local info = Config.Puffs[record.id]
 	if record.owner.Parent == Players and ctx.World.GetIsland(record.owner) then
-		ctx.Puffs.Place(record.owner, record.slot, record.id)
+		ctx.Puffs.Place(record.owner, record.slot, record.id, record.size, record.mutation)
 		ctx.Notify(record.owner, "Your " .. info.name .. " flew back home!", GREEN)
 	end
 	if thief.Parent == Players then
@@ -2773,7 +3180,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 		return
 	end
 	if not ctx.Puffs.FreeSlot(thief) then
-		ctx.Notify(thief, "Your island is full! Sell a Puff first.", RED)
+		ctx.Notify(thief, "Your island is full! Sell a Puff or buy more Storage first.", RED)
 		return
 	end
 	local model = ctx.Puffs.GetModel(owner, slot)
@@ -2781,9 +3188,13 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 		return
 	end
 
+	local entry = ctx.Puffs.GetEntry(owner, slot)
+	if not entry then
+		return
+	end
 	model = ctx.Puffs.Detach(owner, slot)
 	local id = model:GetAttribute("PuffId")
-	local info = Config.Puffs[id]
+	local name = Config.PuffName(id, entry.size, entry.mutation)
 
 	-- No prompts while it is being carried.
 	for _, descendant in model:GetDescendants() do
@@ -2793,7 +3204,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	end
 
 	-- Stick it above the thief's head.
-	local offset = CFrame.new(0, info.size / 2 + 1.2, 0)
+	local offset = CFrame.new(0, model:GetExtentsSize().Y / 2 + 1.2, 0)
 	model:PivotTo(head.CFrame * offset)
 	local weld = Instance.new("Weld")
 	weld.Part0 = head
@@ -2803,11 +3214,18 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	model.Parent = carriedFolder
 	model.PrimaryPart.Anchored = false
 
-	carrying[thief] = { owner = owner, slot = slot, id = id, model = model }
+	carrying[thief] = {
+		owner = owner,
+		slot = slot,
+		id = id,
+		size = entry.size,
+		mutation = entry.mutation,
+		model = model,
+	}
 	ctx.Progress.ApplySpeed(thief)
 
-	ctx.Notify(thief, "You snatched a " .. info.name .. "! Run back to your island!", GOLD)
-	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. info.name .. "! Bonk them!", RED)
+	ctx.Notify(thief, "You snatched a " .. name .. "! Run back to your island!", GOLD)
+	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. name .. "! Bonk them!", RED)
 end
 
 -- The thief made it home: the Puff changes owner.
@@ -2820,7 +3238,7 @@ local function deposit(thief: Player)
 	endCarry(thief)
 	local info = Config.Puffs[record.id]
 	ctx.Puffs.RemoveEntry(record.owner, record.slot)
-	ctx.Puffs.AddPuff(thief, record.id)
+	ctx.Puffs.AddPuff(thief, record.id, record.size, record.mutation)
 	ctx.Data.AddSteal(thief)
 	ctx.Notify(thief, "You got away with a " .. info.name .. "!", GREEN)
 	if record.owner.Parent == Players then
@@ -2905,8 +3323,9 @@ function StealService.Init(context)
 end
 
 return StealService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
--- island per player, and wooden bridges between them. Also hands out islands.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000F"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: the Cloud Avenue with the
+-- hub in its middle, one floating island per player along both sides of it,
+-- and the worlds past each end. Also hands out islands.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2914,11 +3333,13 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local EggModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModel"))
 
 local WorldService = {}
 WorldService.Islands = {}
 
 local ownerOf = {} -- [Player] = island
+local zoneSpots = {} -- [zoneId] = where the Travel button drops you in that world
 local worldFolder: Folder
 
 local CLOUD_WHITE = Color3.fromRGB(248, 250, 255)
@@ -3151,7 +3572,9 @@ local function buildHub()
 		-- Little bushes between the arena and the bridges
 		for i = 0, 11 do
 			local a = (i / 12 + 1 / 24) * math.pi * 2
-			addBush(hub, cframe * CFrame.new(math.cos(a) * 26, 2, math.sin(a) * 26), 2.2)
+			if math.abs(math.sin(a)) > 0.6 then -- keep the avenue through the hub clear
+				addBush(hub, cframe * CFrame.new(math.cos(a) * 26, 2, math.sin(a) * 26), 2.2)
+			end
 		end
 	else
 		addCloudUnderside(hub, cframe, Config.HubRadius)
@@ -3218,23 +3641,112 @@ local function buildHub()
 	WorldService.MakeLabel(arenaSign, "🌟 GOLDEN PUFF ARENA 🌟", UDim2.fromOffset(380, 60), 300)
 end
 
-local function buildBridge(fromPoint: Vector3, toPoint: Vector3)
+local function buildBridge(fromPoint: Vector3, toPoint: Vector3, width: number?)
 	local length = (toPoint - fromPoint).Magnitude
 	local middle = (fromPoint + toPoint) / 2
-	newPart(worldFolder, {
+	return newPart(worldFolder, {
 		Name = "Bridge",
-		Size = Vector3.new(8, 1, length),
+		Size = Vector3.new(width or 8, 1, length),
 		CFrame = CFrame.lookAt(middle, toPoint),
 		Color = Color3.fromRGB(160, 110, 70),
 		Material = Enum.Material.WoodPlanks,
 	})
 end
 
-local function buildIsland(index: number, angle: number)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local center = outward * Config.IslandDistance + Vector3.new(0, Config.SkyHeight, 0)
-	-- The island faces the hub: its front (local -Z) points to the middle.
-	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
+-- A glowing street lamp (it lights up the avenue at night).
+local function addLamp(parent: Instance, base: CFrame)
+	newPart(parent, {
+		Name = "LampPost",
+		Size = Vector3.new(0.8, 9, 0.8),
+		CFrame = base * CFrame.new(0, 4.5, 0),
+		Color = Color3.fromRGB(90, 95, 130),
+		Material = Enum.Material.Metal,
+	})
+	local bulb = newPart(parent, {
+		Name = "LampBulb",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 2,
+		CFrame = base * CFrame.new(0, 9.6, 0),
+		Color = Color3.fromRGB(255, 235, 170),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 225, 160)
+	light.Range = 18
+	light.Brightness = 1.2
+	light.Parent = bulb
+end
+
+-- The Cloud Avenue: a wide road from end to end through the hub, with a
+-- round plaza at each end where three bridges lead to the worlds.
+local function buildAvenue()
+	local avenue = Instance.new("Model")
+	avenue.Name = "CloudAvenue"
+	avenue.Parent = worldFolder
+	local y = Config.SkyHeight
+	local half = Config.AvenueWidth / 2
+	for _, side in { -1, 1 } do
+		local from = Config.HubRadius - 4
+		local to = Config.AvenueEnd - 24
+		local length = to - from
+		local middleX = side * (from + to) / 2
+		newPart(avenue, {
+			Name = "Road",
+			Size = Vector3.new(length, 4, Config.AvenueWidth),
+			CFrame = CFrame.new(middleX, y, 0),
+			Color = GRASS,
+			Material = Enum.Material.Grass,
+		})
+		newPart(avenue, {
+			Name = "Path",
+			Size = Vector3.new(length, 0.2, 14),
+			CFrame = CFrame.new(middleX, y + 2.05, 0),
+			Color = Color3.fromRGB(240, 228, 200),
+			Material = Enum.Material.Cobblestone,
+			CanCollide = false,
+		})
+		-- Puffy clouds underneath, and lamps along both edges
+		for x = from + 10, to - 5, 24 do
+			local size = 20 + (x % 3) * 4
+			newPart(avenue, {
+				Name = "Cloud",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(size * 1.3, size * 0.7, size),
+				CFrame = CFrame.new(side * x, y - size * 0.3, (x % 2 - 0.5) * 6),
+				Color = CLOUD_WHITE,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			})
+		end
+		for x = from + 20, to, 47.5 do
+			for _, edge in { -1, 1 } do
+				addLamp(avenue, CFrame.new(side * x, y + 2, edge * (half - 1.5)))
+			end
+		end
+
+		-- End plaza
+		local plaza = CFrame.new(side * Config.AvenueEnd, y, 0)
+		local ground = flatDisc(avenue, plaza, 30, 4, { Name = "Plaza", Color = CLOUD_WHITE })
+		if not islandBody(avenue, plaza, 30, ground, GRASS, ROCK) then
+			addCloudUnderside(avenue, plaza, 30)
+		end
+		local sign = invisiblePart(avenue, plaza * CFrame.new(0, 22, 0))
+		WorldService.MakeLabel(sign, "🌈 WORLDS 🌈", UDim2.fromOffset(300, 70), 400)
+	end
+end
+
+-- How a pad looks: open pads glow blue, locked ones are faded grey.
+local OPEN_PAD = Color3.fromRGB(170, 215, 255)
+local LOCKED_PAD = Color3.fromRGB(120, 125, 140)
+
+local function buildIsland(index: number)
+	local layout = Config.IslandLayout(index)
+	local center = layout.center
+	-- The island faces the avenue: its front (local -Z) points at the road.
+	local cframe = layout.cframe
 	local function onTop(x: number, z: number, height: number)
 		return cframe * CFrame.new(x, 2 + height, z)
 	end
@@ -3246,17 +3758,15 @@ local function buildIsland(index: number, angle: number)
 
 	local ground = flatDisc(model, cframe, Config.IslandRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
 	if islandBody(model, cframe, Config.IslandRadius, ground, GRASS, ROCK) then
-		-- Trees, bushes and boulders around the edge (kept clear of pads, eggs and the bridge)
+		-- Trees, bushes and boulders around the edge (kept clear of pads, eggs and the entrance)
 		local k = Config.IslandRadius / 40
-		for _, spot in
-			{ { -30, 22 }, { 30, 24 }, { -12, 33 }, { 14, 33 }, { -34, 2 }, { 34, -4 }, { -22, -30 }, { 27, -27 } }
-		do
+		for _, spot in { { -34, 14 }, { 34, 16 }, { -33, -4 }, { 34, -6 }, { -24, -28 }, { 26, -27 } } do
 			addTree(model, onTop(spot[1] * k, spot[2] * k, 0), 2.6 + (spot[1] % 3) * 0.3)
 		end
-		for _, spot in { { -36, 12 }, { 36, 12 }, { 0, 35 }, { -16, -35 }, { 16, -35 }, { -36, -12 } } do
+		for _, spot in { { -36, 4 }, { 36, 4 }, { -15, -34 }, { 15, -34 }, { -30, 24 }, { 30, 26 } } do
 			addBush(model, onTop(spot[1] * k, spot[2] * k, 0), 2.4)
 		end
-		for _, spot in { { 37, 5 }, { -8, 36 }, { 33, -16 } } do
+		for _, spot in { { 37, -16 }, { -37, -16 } } do
 			addBoulder(model, onTop(spot[1] * k, spot[2] * k, 0), 1.6)
 		end
 	else
@@ -3274,6 +3784,7 @@ local function buildIsland(index: number, angle: number)
 		cframe = cframe,
 		owner = nil,
 		slots = {},
+		pads = {},
 		ownerPrompts = {},
 		puffFolder = puffFolder,
 		locked = false,
@@ -3281,15 +3792,16 @@ local function buildIsland(index: number, angle: number)
 		lockToken = 0,
 	}
 
-	-- Puff pads: two rows of five at the back of the island.
-	for slot = 1, Config.SlotsPerIsland do
+	-- Puff pads: four rows of five behind the eggs. The first BaseSlots are
+	-- open, the rest unlock with the Storage upgrade.
+	for slot = 1, Config.MaxSlots do
 		local row = (slot - 1) // 5
 		local column = (slot - 1) % 5
-		local x = -20 + column * 10
-		local z = 8 + row * 12
-		flatDisc(model, onTop(x, z, 0.3), 3, 0.6, {
+		local x = -22 + column * 11
+		local z = 1 + row * 9
+		island.pads[slot] = flatDisc(model, onTop(x, z, 0.3), 3, 0.6, {
 			Name = "Pad" .. slot,
-			Color = Color3.fromRGB(170, 215, 255),
+			Color = OPEN_PAD,
 			Material = Enum.Material.Neon,
 			Transparency = 0.3,
 			CanCollide = false,
@@ -3297,12 +3809,26 @@ local function buildIsland(index: number, angle: number)
 		island.slots[slot] = onTop(x, z, 0.6)
 	end
 
-	-- Spawn point
+	-- "Buy Storage" sits on the first locked pad
+	island.storageAnchor = newPart(model, {
+		Name = "StorageButton",
+		Size = Vector3.new(5, 1, 5),
+		CFrame = island.slots[Config.BaseSlots + 1] * CFrame.new(0, 0.5, 0),
+		Transparency = 1,
+		CanCollide = false,
+	})
+	island.storageLabel = WorldService.MakeLabel(island.storageAnchor, "", UDim2.fromOffset(150, 50), 60)
+	island.storageLabel.Parent.StudsOffset = Vector3.new(0, 3, 0)
+	island.storagePrompt =
+		WorldService.MakePrompt(island.storageAnchor, "Storage", "Buy Storage", "+1 Puff pad", "Owner")
+	table.insert(island.ownerPrompts, island.storagePrompt)
+
+	-- Spawn point, just inside the entrance
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(6, 1, 6)
-	spawn.CFrame = onTop(0, -4, 0.5)
+	spawn.CFrame = onTop(0, -10, 0.5)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Color = Color3.fromRGB(255, 255, 255)
@@ -3310,7 +3836,8 @@ local function buildIsland(index: number, angle: number)
 	spawn.Parent = model
 	island.spawn = spawn
 
-	-- Egg machines (only the normal eggs; world and night eggs live elsewhere)
+	-- Egg machines on the left of the entrance (only the normal eggs; world
+	-- and night eggs live elsewhere)
 	local islandEggs = {}
 	for _, egg in Config.Eggs do
 		if not egg.zone and not egg.nightOnly then
@@ -3318,23 +3845,23 @@ local function buildIsland(index: number, angle: number)
 		end
 	end
 	for i, egg in islandEggs do
-		local x = -28 + (i - 1) * 9
+		local x = -31 + (i - 1) * 8.5
 		local pedestal = newPart(model, {
 			Name = egg.name,
 			Size = Vector3.new(5, 3, 5),
-			CFrame = onTop(x, -18, 1.5),
+			CFrame = onTop(x, -16, 1.5),
 			Color = Color3.fromRGB(90, 120, 200),
 		})
-		newPart(model, {
-			Name = "Egg",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(3, 3, 3),
-			CFrame = onTop(x, -18, 4.5),
-			Color = egg.color,
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		local label = invisiblePart(model, onTop(x, -18, 8))
+		local stand = EggModel.Stand(pedestal.Size, pedestal.Color)
+		if stand then
+			stand.CFrame = pedestal.CFrame
+			stand.Parent = model
+			pedestal.Transparency = 1
+		end
+		local eggModel = EggModel.Build(egg.color, 3.6)
+		eggModel:PivotTo(onTop(x, -16, 4.8) * CFrame.Angles(0, i, 0))
+		eggModel.Parent = model
+		local label = invisiblePart(model, onTop(x, -16, 8.5))
 		WorldService.MakeLabel(
 			label,
 			egg.name .. "\n" .. Format.Short(egg.price) .. " coins",
@@ -3353,15 +3880,15 @@ local function buildIsland(index: number, angle: number)
 		table.insert(island.ownerPrompts, prompt)
 	end
 
-	-- Lock button
+	-- Lock button on the right of the entrance
 	local lockButton = newPart(model, {
 		Name = "LockButton",
 		Size = Vector3.new(4, 3, 4),
-		CFrame = onTop(22, -18, 1.5),
+		CFrame = onTop(24, -16, 1.5),
 		Color = Color3.fromRGB(80, 200, 255),
 		Material = Enum.Material.Neon,
 	})
-	local lockLabelAnchor = invisiblePart(model, onTop(22, -18, 6))
+	local lockLabelAnchor = invisiblePart(model, onTop(24, -16, 6))
 	WorldService.MakeLabel(
 		lockLabelAnchor,
 		"LOCK\n" .. Config.LockDuration .. "s shield",
@@ -3386,16 +3913,52 @@ local function buildIsland(index: number, angle: number)
 		CastShadow = false,
 	})
 
-	-- Name sign
-	local signAnchor = invisiblePart(model, onTop(0, 14, 16))
+	-- Entrance arch facing the avenue, with the owner's name on it
+	local archZ = -Config.IslandRadius + 5
+	for _, side in { -1, 1 } do
+		newPart(model, {
+			Name = "ArchPillar",
+			Size = Vector3.new(2, 11, 2),
+			CFrame = onTop(side * 8, archZ, 5.5),
+			Color = Color3.fromRGB(250, 250, 255),
+			Material = Enum.Material.Marble,
+		})
+	end
+	newPart(model, {
+		Name = "ArchTop",
+		Size = Vector3.new(19, 2, 2.6),
+		CFrame = onTop(0, archZ, 12),
+		Color = Color3.fromRGB(130, 190, 255),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	local signAnchor = invisiblePart(model, onTop(0, archZ, 16))
 	island.sign = WorldService.MakeLabel(signAnchor, "", UDim2.fromOffset(320, 60), 300)
 
-	-- Bridge from the hub to the front of this island
-	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
-	local islandEdge = center - outward * (Config.IslandRadius - 2) + Vector3.new(0, 1.5, 0)
-	buildBridge(hubEdge, islandEdge)
+	-- A short, wide ramp from the avenue to the entrance
+	local roadEdge = Vector3.new(center.X, Config.SkyHeight + 1.5, layout.row * (Config.AvenueWidth / 2 - 2))
+	local islandEdge = (cframe * CFrame.new(0, 1.5, -Config.IslandRadius + 2)).Position
+	buildBridge(roadEdge, islandEdge, 16)
 
 	table.insert(WorldService.Islands, island)
+	WorldService.SetCapacity(island, Config.BaseSlots, nil)
+end
+
+-- Shows which pads are open, and puts the "Buy Storage" button on the next locked one.
+function WorldService.SetCapacity(island, capacity: number, nextCost: number?)
+	for slot, pad in island.pads do
+		local open = slot <= capacity
+		pad.Color = if open then OPEN_PAD else LOCKED_PAD
+		pad.Material = if open then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		pad.Transparency = if open then 0.3 else 0.6
+	end
+	local nextSlot = capacity + 1
+	local canBuy = island.owner ~= nil and nextCost ~= nil and island.slots[nextSlot] ~= nil
+	if island.slots[nextSlot] then
+		island.storageAnchor.CFrame = island.slots[nextSlot] * CFrame.new(0, 0.5, 0)
+	end
+	island.storagePrompt:SetAttribute("Open", canBuy)
+	island.storagePrompt.ObjectText = if nextCost then Format.Short(nextCost) .. " coins" else ""
+	island.storageLabel.Text = if canBuy then "🔒 +1 Storage\n" .. Format.Short(nextCost :: number) else ""
 end
 
 -- An egg machine anyone can use (in a world or at the hub). Puffs still go to your island.
@@ -3407,20 +3970,21 @@ local function buildPublicEgg(parent: Instance, egg, cframe: CFrame)
 		Color = Color3.fromRGB(60, 60, 80),
 		Material = Enum.Material.Slate,
 	})
-	local eggPart = newPart(parent, {
-		Name = "Egg",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(5, 5, 5),
-		CFrame = cframe * CFrame.new(0, 6.5, 0),
-		Color = egg.color,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-	})
+	local stand = EggModel.Stand(pedestal.Size, Color3.fromRGB(75, 75, 105))
+	if stand then
+		stand.CFrame = pedestal.CFrame
+		stand.Parent = parent
+		pedestal.Transparency = 1
+	end
+	local eggModel = EggModel.Build(egg.color, 6)
+	eggModel.Name = egg.name .. " Egg"
+	eggModel:PivotTo(cframe * CFrame.new(0, 7, 0))
+	eggModel.Parent = parent
 	local light = Instance.new("PointLight")
 	light.Color = egg.color
 	light.Range = 16
 	light.Brightness = 2
-	light.Parent = eggPart
+	light.Parent = eggModel.PrimaryPart
 
 	local label = invisiblePart(parent, cframe * CFrame.new(0, 12, 0))
 	WorldService.MakeLabel(
@@ -3442,7 +4006,7 @@ local function buildPublicEgg(parent: Instance, egg, cframe: CFrame)
 	if egg.nightOnly then
 		prompt:SetAttribute("NightOnly", true)
 	end
-	return eggPart, label
+	return eggModel, label
 end
 
 -- What each world looks like.
@@ -3644,11 +4208,13 @@ end
 local function buildZone(zoneId: string)
 	local zone = Config.Zones[zoneId]
 	local colors = THEMES[zone.theme]
-	local angle = math.rad(zone.angle)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local layout = Config.ZoneLayout(zoneId)
+	local outward = layout.outward
 	local radius = 55
-	local center = outward * Config.ZoneDistance + Vector3.new(0, Config.SkyHeight, 0)
-	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
+	local center = layout.center
+	-- The world faces its plaza: its front (local -Z) points back along the bridge.
+	local cframe = CFrame.lookAt(center, layout.plaza)
+	zoneSpots[zoneId] = cframe * CFrame.new(0, 6, -radius + 10) * CFrame.Angles(0, math.pi, 0)
 
 	local model = Instance.new("Model")
 	model.Name = zone.name
@@ -3702,12 +4268,12 @@ local function buildZone(zoneId: string)
 	end
 
 	-- Bridge from the hub, with a glowing gate at the start
-	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
+	local plazaEdge = layout.plaza + outward * 27 + Vector3.new(0, 1.5, 0)
 	local zoneEdge = center - outward * (radius - 2) + Vector3.new(0, 1.5, 0)
-	buildBridge(hubEdge, zoneEdge)
+	buildBridge(plazaEdge, zoneEdge, 12)
 
 	-- A big portal on the bridge. Unlock it and it shatters (on your screen).
-	local gatePosition = outward * Config.GateDistance + Vector3.new(0, Config.SkyHeight + 10, 0)
+	local gatePosition = layout.gate + Vector3.new(0, 10, 0)
 	local gateFrame = CFrame.lookAt(gatePosition, gatePosition + outward)
 	local portal = Instance.new("Model")
 	portal.Name = zone.name .. " Portal"
@@ -3844,11 +4410,11 @@ local function buildCloudSea()
 end
 
 -- The Moon Egg on the hub: it only glows (and works) at night.
-local moonEgg: BasePart? = nil
+local moonEgg: Model? = nil
 local function buildMoonAltar()
 	for _, egg in Config.Eggs do
 		if egg.nightOnly then
-			local angle = math.rad(165) -- between two bridges
+			local angle = math.rad(90) -- south side of the hub, off the avenue
 			local position = Vector3.new(math.cos(angle) * 32, Config.SkyHeight + 2, math.sin(angle) * 32)
 			moonEgg = buildPublicEgg(worldFolder, egg, CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 		end
@@ -3858,7 +4424,11 @@ end
 local function setNight(isNight: boolean)
 	Workspace:SetAttribute("IsNight", isNight)
 	if moonEgg then
-		moonEgg.Transparency = if isNight then 0 else 0.85
+		for _, part in moonEgg:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= "Core" then
+				part.Transparency = if isNight then 0 else 0.85
+			end
+		end
 	end
 end
 
@@ -3906,8 +4476,9 @@ function WorldService.Init(_ctx)
 
 	setupSky()
 	buildHub()
+	buildAvenue()
 	for index = 1, Config.MaxIslands do
-		buildIsland(index, (index - 1) / Config.MaxIslands * math.pi * 2)
+		buildIsland(index)
 	end
 	for zoneId in Config.Zones do
 		buildZone(zoneId)
@@ -3948,6 +4519,22 @@ function WorldService.Release(player: Player)
 	for _, prompt in island.ownerPrompts do
 		prompt:SetAttribute("OwnerId", 0)
 	end
+	WorldService.SetCapacity(island, Config.BaseSlots, nil)
+end
+
+-- Where the Travel buttons take you: "Home", "Hub", or a world you unlocked.
+function WorldService.TeleportSpot(player: Player, target: string): CFrame?
+	if target == "Home" then
+		local island = ownerOf[player]
+		return island and island.spawn.CFrame * CFrame.new(0, 4, 0)
+	elseif target == "Hub" then
+		local hub = worldFolder:FindFirstChild("Hub")
+		local spawn = hub and hub:FindFirstChild("HubSpawn")
+		return spawn and spawn.CFrame * CFrame.new(0, 4, 0)
+	elseif Config.Zones[target] and player:GetAttribute("Unlocked_" .. target) then
+		return zoneSpots[target]
+	end
+	return nil
 end
 
 function WorldService.GetIsland(player: Player)
@@ -3967,7 +4554,7 @@ function WorldService.IsOnIsland(island, position: Vector3)
 end
 
 return WorldService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000015"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000014"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000011"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000016"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000015"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000012"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
 -- people, pop-up messages, and makes Puffs bob gently.
 
 local Players = game:GetService("Players")
@@ -3989,8 +4576,8 @@ local remoteFolder = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Hatch animation when the server says you hatched something
 remoteFolder:WaitForChild("Fx").OnClientEvent:Connect(Effects.Play)
-remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew)
-	task.spawn(Effects.QueueHatch, eggId, puffId, isNew)
+remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew, size, mutation)
+	task.spawn(Effects.QueueHatch, eggId, puffId, isNew, size, mutation)
 end)
 
 -- "+coins" pop-ups whenever your coins go up
@@ -4032,6 +4619,7 @@ end)
 ------------------------------------------------------------------
 local prompts = {} -- every "shared" prompt, refreshed when night starts or you unlock something
 local gates = {} -- world gates you can walk through once unlocked
+local hatchPrompts = {} -- hidden while an egg is opening
 
 local function refreshPrompt(prompt: ProximityPrompt)
 	local audience = prompt:GetAttribute("Audience")
@@ -4049,13 +4637,16 @@ local function refreshPrompt(prompt: ProximityPrompt)
 		if prompt:GetAttribute("NightOnly") and not Workspace:GetAttribute("IsNight") then
 			enabled = false
 		end
-		if prompt:GetAttribute("Open") == false then
-			enabled = false -- e.g. the Golden Puff while someone carries it
-		end
 		local zoneId = prompt:GetAttribute("ZoneId")
 		if zoneId and player:GetAttribute("Unlocked_" .. zoneId) then
 			enabled = false
 		end
+	end
+	if prompt:GetAttribute("Open") == false then
+		enabled = false -- e.g. the Golden Puff while someone carries it, or Storage when maxed
+	end
+	if prompt:GetAttribute("Kind") == "Hatch" and player:GetAttribute("Hatching") then
+		enabled = false -- one egg at a time
 	end
 	prompt.Enabled = enabled
 end
@@ -4088,6 +4679,9 @@ local function watch(instance: Instance)
 		if instance:GetAttribute("Audience") == "Everyone" then
 			table.insert(prompts, instance)
 		end
+		if instance:GetAttribute("Kind") == "Hatch" then
+			table.insert(hatchPrompts, instance)
+		end
 	elseif instance:IsA("BasePart") and instance:GetAttribute("ZoneGate") then
 		table.insert(gates, instance)
 		refreshGate(instance)
@@ -4111,6 +4705,10 @@ Workspace:GetAttributeChangedSignal("IsNight"):Connect(refreshShared)
 player.AttributeChanged:Connect(function(name)
 	if string.sub(name, 1, 9) == "Unlocked_" then
 		refreshShared()
+	elseif name == "Hatching" then
+		for _, prompt in hatchPrompts do
+			refreshPrompt(prompt)
+		end
 	end
 end)
 
@@ -4335,17 +4933,20 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy screen effects: the egg hatch animation and "+coins" pop-ups.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy effects: the egg hatch animation, "+coins" pop-ups, world-unlock
+-- cinematic and the effects the server sends (hits, bursts, fireworks).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local PuffModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PuffModel"))
+local EggModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModel"))
 
 local Effects = {}
 
@@ -4377,257 +4978,483 @@ end
 
 ------------------------------------------------------------------
 -- Hatch animation
+-- The egg drops in right in front of your camera, shakes harder and harder,
+-- cracks open (the top flies off) and the Puff pops out. It all happens in
+-- the 3D world, only on your screen, so particles, lights and neon glow
+-- work, and it costs far less than drawing models in a ViewportFrame.
+-- One egg at a time: the server won't let you open the next one until this
+-- one has cracked. Click (or tap) to skip the reveal.
 ------------------------------------------------------------------
 local queue = {}
 local playing = false
+local skipReveal = false
 
--- Shows a 3D model in a ViewportFrame with its own camera.
-local function viewport(parent: Instance, model: Model, distance: number)
-	local frame = Instance.new("ViewportFrame")
-	frame.BackgroundTransparency = 1
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.Ambient = Color3.fromRGB(200, 200, 210)
-	frame.LightColor = Color3.new(1, 1, 1)
-	frame.LightDirection = Vector3.new(-1, -1, -1)
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -distance), Vector3.new(0, 0, 0))
-	camera.Parent = frame
-	frame.CurrentCamera = camera
-	model:PivotTo(CFrame.new())
-	model.Parent = frame
-	frame.Parent = parent
-	return frame, camera
+local DROP = 0.3
+local SHAKE = 1.2
+local SHAKE_BIG = 2.3 -- Legendary and up: longer, glowing build-up
+local REVEAL = 2.4
+local REVEAL_BIG = 3.4
+local EGG_DISTANCE = 6 -- studs in front of the camera
+local WHITE = Color3.new(1, 1, 1)
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+local function fxPart(parent: Instance, props): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
 end
 
-local function playHatch(eggId: string, puffId: string, isNew: boolean)
+-- A particle emitter that only fires when told to (Emit) unless Rate is given.
+local function fxEmitter(parent: Instance, props): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Rate = 0
+	e.LightEmission = 1
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+local function easeOutBack(t: number): number
+	local c1 = 1.70158
+	local c3 = c1 + 1
+	return 1 + c3 * (t - 1) ^ 3 + c1 * (t - 1) ^ 2
+end
+
+local function playHatch(eggId: string, puffId: string, isNew: boolean, size: string?, mutation: string?)
 	-- "Golden" is the prize from the Golden Puff event, not a real egg
 	local egg = Config.GetEgg(eggId) or { name = "Golden Puff", color = Color3.fromRGB(255, 205, 60) }
 	local info = Config.Puffs[puffId]
+	if not info then
+		return
+	end
 	local rarityColor = Config.RarityColors[info.rarity]
 	local rank = table.find(Config.RarityOrder, info.rarity) or 1
-	local big = rank >= 5 -- Legendary and up get the big show
-	local rainbow = rank == 6 or rank == 9
-	local rayCount = if big then 12 else 6
+	local big = rank >= 5
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	local sizeInfo = Config.Sizes[size or "Normal"] or Config.Sizes.Normal
+	local rainbow = rank == 6 or rank == 9 or mutation == "Rainbow"
+	local highlight = if mutationInfo then mutationInfo.color else rarityColor
+	local shakeTime = if big then SHAKE_BIG else SHAKE
+	local revealTime = if big then REVEAL_BIG else REVEAL
+	local openAt = DROP + shakeTime
 
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = Color3.new(0, 0, 0)
-	dim.BackgroundTransparency = 1
-	dim.Parent = screen
-	TweenService:Create(dim, TweenInfo.new(0.25), { BackgroundTransparency = 0.45 }):Play()
+	local camera = Workspace.CurrentCamera
+	local folder = Instance.new("Folder")
+	folder.Name = "HatchFx"
+	folder.Parent = camera
+	local gui = Instance.new("Frame")
+	gui.Name = "HatchGui"
+	gui.BackgroundTransparency = 1
+	gui.Size = UDim2.fromScale(1, 1)
+	gui.Parent = screen
 
-	local stage = Instance.new("Frame")
-	stage.AnchorPoint = Vector2.new(0.5, 0.5)
-	stage.Position = UDim2.fromScale(0.5, 0.45)
-	stage.Size = UDim2.fromScale(0.5, 0.6)
-	stage.BackgroundTransparency = 1
-	stage.Parent = dim
-	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = 1
-	aspect.Parent = stage
-
-	-- Spinning light rays behind everything
-	local rays = Instance.new("Frame")
-	rays.AnchorPoint = Vector2.new(0.5, 0.5)
-	rays.Position = UDim2.fromScale(0.5, 0.5)
-	rays.Size = UDim2.fromScale(1.2, 1.2)
-	rays.BackgroundTransparency = 1
-	rays.Parent = stage
-	for i = 0, rayCount - 1 do
-		local ray = Instance.new("Frame")
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Position = UDim2.fromScale(0.5, 0.5)
-		ray.Size = UDim2.fromScale(0.12, 1)
-		ray.Rotation = i * 180 / rayCount
-		ray.BorderSizePixel = 0
-		ray.BackgroundColor3 = egg.color
-		ray.BackgroundTransparency = 0.7
-		ray.Parent = rays
+	-- A dark curtain behind the egg, and light rays spinning behind it
+	local backdrop = fxPart(folder, {
+		Name = "Backdrop",
+		Size = Vector3.new(140, 90, 0.2),
+		Color = Color3.fromRGB(8, 10, 28),
+		Transparency = 1,
+	})
+	local rayCount = if big then 12 else 7
+	local rays = {}
+	for i = 1, rayCount do
+		rays[i] = fxPart(folder, {
+			Name = "Ray",
+			Size = Vector3.new(0.7, 26, 0.05),
+			Color = egg.color,
+			Material = Enum.Material.Neon,
+			Transparency = 1,
+		})
 	end
 
-	-- The egg
-	local eggModel = Instance.new("Model")
-	local eggPart = Instance.new("Part")
-	eggPart.Shape = Enum.PartType.Ball
-	eggPart.Size = Vector3.new(3, 3.8, 3)
-	eggPart.Color = egg.color
-	eggPart.Material = Enum.Material.SmoothPlastic
-	eggPart.Anchored = true
-	eggPart.Parent = eggModel
-	local stripe = Instance.new("Part")
-	stripe.Shape = Enum.PartType.Cylinder
-	stripe.Size = Vector3.new(0.4, 3.05, 3.05)
-	stripe.CFrame = CFrame.Angles(0, 0, math.rad(90))
-	stripe.Color = Color3.new(1, 1, 1)
-	stripe.Anchored = true
-	stripe.Parent = eggModel
-	eggModel.PrimaryPart = eggPart
-	local eggView, eggCamera = viewport(stage, eggModel, 11)
+	-- The egg, made from the Blender pieces
+	local eggModel = EggModel.Build(egg.color, 3)
+	local pieces = {}
+	for _, part in eggModel:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "Core" then
+			table.insert(pieces, {
+				part = part,
+				rel = part.CFrame, -- the model was built around the origin
+				top = string.find(part.Name, "Top") ~= nil,
+				color = part.Color,
+			})
+		end
+	end
+	eggModel.Parent = folder
 
-	local title = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.95),
-		Size = UDim2.fromScale(1.4, 0.12),
-		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
-		Parent = stage,
+	-- Effects that come out of the egg's middle
+	local core = fxPart(folder, { Name = "Core", Size = Vector3.one * 6, Transparency = 1 })
+	local center = Instance.new("Attachment")
+	center.Parent = core
+	local light = Instance.new("PointLight")
+	light.Color = highlight
+	light.Range = 14
+	light.Brightness = 0
+	light.Parent = core
+	local charge = fxEmitter(core, {
+		Shape = Enum.ParticleEmitterShape.Sphere,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
+		Speed = NumberRange.new(5, 7),
+		Lifetime = NumberRange.new(0.45, 0.6),
+		Size = NumberSequence.new(0.25, 0),
+		Color = ColorSequence.new(highlight, WHITE),
+	})
+	local shards = fxEmitter(center, {
+		Speed = NumberRange.new(12, 22),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.5, 0.9),
+		Drag = 3,
+		Acceleration = Vector3.new(0, -25, 0),
+		Size = NumberSequence.new(0.35, 0),
+		RotSpeed = NumberRange.new(-300, 300),
+		LightEmission = 0.2,
+		Color = ColorSequence.new(egg.color, egg.color:Lerp(WHITE, 0.6)),
+	})
+	local sparkle = fxEmitter(center, {
+		Speed = NumberRange.new(8, 18),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.6, 1.2),
+		Drag = 2.5,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Color = if rainbow
+			then ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 220, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+			})
+			else ColorSequence.new(highlight, WHITE),
+	})
+	local puffCloud = fxEmitter(center, {
+		Texture = SMOKE,
+		Speed = NumberRange.new(3, 7),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.8, 1.2),
+		Drag = 2,
+		LightEmission = 0,
+		Size = NumberSequence.new(1, 3.5),
+		Transparency = NumberSequence.new(0.2, 1),
+		RotSpeed = NumberRange.new(-60, 60),
+		Color = ColorSequence.new(WHITE),
+	})
+	local starRain = nil
+	if big then
+		local sky = fxPart(folder, { Name = "StarRain", Size = Vector3.new(18, 0.2, 4), Transparency = 1 })
+		starRain = fxEmitter(sky, {
+			EmissionDirection = Enum.NormalId.Bottom,
+			Speed = NumberRange.new(2, 5),
+			Lifetime = NumberRange.new(1.5, 2.2),
+			Size = NumberSequence.new(0.3, 0.1),
+			RotSpeed = NumberRange.new(-200, 200),
+			Color = sparkle.Color,
+		})
+	end
+	local wave = fxPart(folder, {
+		Name = "Shockwave",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.05, 0.1, 0.1),
+		Color = highlight,
+		Material = Enum.Material.Neon,
+		Transparency = 1,
 	})
 
-	-- Shake, faster and faster. Rare Puffs make the egg shake longer and
-	-- start glowing in the rarity's color, so you know something good is coming.
-	local shakeTime = if big then 2.9 else 1.8
-	local start = os.clock()
-	local connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - start
-		rays.Rotation += if big then 1.2 else 0.6
-		local strength = math.min(t / (shakeTime - 0.2), 1)
-		local wobble = math.sin(t * (10 + t * 18)) * 0.35 * strength
-		eggModel:PivotTo(CFrame.Angles(0, t * 0.8, wobble))
-		if big and t > 1.4 then
-			local glow = math.min((t - 1.4) / 1.2, 1)
-			eggPart.Color = egg.color:Lerp(rarityColor, glow)
-			eggPart.Material = Enum.Material.Neon
-			for _, ray in rays:GetChildren() do
-				ray.BackgroundColor3 = rarityColor
+	-- Texts
+	local title = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.8),
+		Size = UDim2.fromScale(0.7, 0.07),
+		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
+		Parent = gui,
+	})
+
+	-- The Puff waits, hidden, until the egg opens
+	local puff = PuffModel.Build(puffId)
+	PuffModel.Decorate(puff, size, mutation)
+	local mains = {}
+	for _, d in puff:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CastShadow = false
+			if d:GetAttribute("Main") then
+				table.insert(mains, d)
 			end
-			stage.Position = UDim2.new(0.5, math.random(-4, 4) * glow, 0.45, math.random(-4, 4) * glow)
+		end
+	end
+	local extents = puff:GetExtentsSize()
+	local fitScale = puff:GetScale() * (2.4 * sizeInfo.scale ^ 0.6) / math.max(extents.X, extents.Y, extents.Z)
+	local puffShown = false
+
+	local spinStart = os.clock()
+	local start = os.clock()
+	local opened = false
+	local nextTap = 1
+	local taps = { 0.35, 0.65, 0.88 }
+	local kick = 0
+
+	local connection = RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock() - start
+		local cam = camera.CFrame
+		local base = cam * CFrame.new(0, -0.2, -EGG_DISTANCE)
+		backdrop.CFrame = cam * CFrame.new(0, 0, -(EGG_DISTANCE + 6))
+		local fadeIn = math.min(t / DROP, 1)
+		backdrop.Transparency = 1 - 0.55 * fadeIn
+		local spin = (os.clock() - spinStart) * (if big then 0.9 else 0.5)
+		for i, ray in rays do
+			ray.CFrame = cam
+				* CFrame.new(0, -0.2, -(EGG_DISTANCE + 4))
+				* CFrame.Angles(0, 0, spin + i * math.pi / rayCount)
+			ray.Transparency = 1 - 0.25 * fadeIn
+			if rainbow and opened then
+				ray.Color = Color3.fromHSV((t * 0.3 + i / rayCount) % 1, 0.6, 1)
+			end
+		end
+		core.CFrame = base
+		wave.CFrame = base * CFrame.Angles(0, math.pi / 2, 0)
+
+		if not opened then
+			-- Drop in, then shake harder and harder
+			local drop = (1 - easeOutBack(math.min(t / DROP, 1))) * 5
+			local strength = math.clamp((t - DROP) / shakeTime, 0, 1)
+			local wobble = math.sin(t * (12 + 34 * strength)) * 0.28 * strength
+			if nextTap <= #taps and strength >= taps[nextTap] then
+				nextTap += 1
+				kick = 1
+				shards:Emit(5 + nextTap * 2)
+			end
+			kick = math.max(kick - dt * 6, 0)
+			local jitter = if big and strength > 0.5
+				then Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * 0.12 * strength
+				else Vector3.zero
+			local eggFrame = base
+				* CFrame.new(jitter + Vector3.new(0, drop - kick * 0.15, 0))
+				* CFrame.Angles(0, t * 0.6, wobble + kick * 0.12)
+			if big and strength > 0.45 then
+				local glow = (strength - 0.45) / 0.55
+				light.Brightness = glow * 4
+				for _, piece in pieces do
+					piece.part.Color = piece.color:Lerp(highlight, glow)
+				end
+				if not charge.Enabled then
+					charge.Rate = 60
+					charge.Enabled = true
+				end
+			end
+			for _, piece in pieces do
+				piece.part.CFrame = eggFrame * piece.rel
+			end
+			eggModel.PrimaryPart.CFrame = eggFrame
+		else
+			-- The shell flies apart
+			local u = t - openAt
+			local eggFrame = eggModel.PrimaryPart.CFrame
+			if u < 0.7 then
+				for _, piece in pieces do
+					local offset = if piece.top
+						then CFrame.new(3.5 * u, 6 * u - 5 * u * u, 1.5 * u) * CFrame.Angles(0, 0, -4 * u)
+						else CFrame.new(0, -5 * u * u, 0)
+					piece.part.CFrame = base * offset * (eggFrame.Rotation * piece.rel)
+					piece.part.Transparency = math.min(u / (if piece.top then 0.7 else 0.45), 1)
+				end
+			end
+			-- The Puff pops out and floats
+			local pop = math.min(u / 0.35, 1)
+			puff:ScaleTo(math.max(fitScale * easeOutBack(pop), fitScale * 0.02))
+			local turn = if big then u * 1.2 else math.sin(u * 1.5) * 0.5
+			puff:PivotTo(base * CFrame.new(0, math.sin(u * 2) * 0.15, 0) * CFrame.Angles(0, math.pi + turn, 0))
+			if rainbow then
+				for i, part in mains do
+					part.Color = Color3.fromHSV((u * 0.4 + i * 0.07) % 1, 0.5, 1)
+				end
+			end
+			light.Brightness = math.max(light.Brightness - dt * 4, if big then 1.5 else 0.8)
 		end
 	end)
-	task.wait(shakeTime)
-	stage.Position = UDim2.fromScale(0.5, 0.45)
 
-	-- Flash!
+	-- Wait until the egg opens
+	task.wait(openAt)
+	opened = true
+	charge.Enabled = false
+
+	-- Crack! Flash, shards, sparkles, a puff of cloud and a shockwave
 	local flash = Instance.new("Frame")
 	flash.Size = UDim2.fromScale(1, 1)
-	flash.BackgroundColor3 = if big then rarityColor:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.new(1, 1, 1)
-	flash.BackgroundTransparency = 0
+	flash.BackgroundColor3 = if big then highlight:Lerp(WHITE, 0.4) else WHITE
 	flash.ZIndex = 5
-	flash.Parent = screen
-	TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
-	eggView:Destroy()
-	local _ = eggCamera
-
-	-- The Puff appears, spinning
-	for _, ray in rays:GetChildren() do
-		ray.BackgroundColor3 = rarityColor
-		ray.BackgroundTransparency = 0.55
+	flash.Parent = gui
+	TweenService:Create(flash, TweenInfo.new(if big then 0.7 else 0.45), { BackgroundTransparency = 1 }):Play()
+	shards:Emit(if big then 40 else 25)
+	sparkle:Emit(if big then 70 else 35)
+	puffCloud:Emit(14)
+	light.Brightness = if big then 6 else 3
+	wave.Transparency = 0.15
+	TweenService:Create(wave, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, 11, 11),
+		Transparency = 1,
+	}):Play()
+	for _, ray in rays do
+		ray.Color = highlight
 	end
-	local puff = PuffModel.Build(puffId)
-	local view = viewport(stage, puff, info.size * 3.4)
-	view.Size = UDim2.fromScale(0.2, 0.2)
-	view.Position = UDim2.fromScale(0.4, 0.4)
-	TweenService:Create(
-		view,
-		TweenInfo.new(0.45, Enum.EasingStyle.Back),
-		{ Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, 0) }
-	):Play()
+	if starRain then
+		starRain.Rate = 35
+		starRain.Parent.CFrame = camera.CFrame * CFrame.new(0, 5, -EGG_DISTANCE - 1)
+	end
+	if not puffShown then
+		puffShown = true
+		puff.Parent = folder
+	end
 
-	title.Text = info.name
-	title.TextColor3 = rarityColor
-	local rarityLabel = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 1.07),
-		Size = UDim2.fromScale(1.2, 0.08),
-		Text = info.rarity .. "  |  +" .. Format.Short(info.income) .. " coins/s",
-		Parent = stage,
+	-- Name, rarity and coins
+	title.Text = Config.PuffName(puffId, size, mutation)
+	title.TextColor3 = highlight
+	local income = Config.PuffIncome(puffId, size, mutation)
+	label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.865),
+		Size = UDim2.fromScale(0.6, 0.05),
+		Text = info.rarity .. "  |  +" .. Format.Short(income) .. " coins/s",
+		Parent = gui,
 	})
+	local badges = {}
+	if sizeInfo.name ~= "" then
+		table.insert(badges, { sizeInfo.name .. " x" .. sizeInfo.multiplier, sizeInfo.color })
+	end
+	if mutationInfo then
+		table.insert(badges, { mutationInfo.name .. " x" .. mutationInfo.multiplier, mutationInfo.color })
+	end
+	for i, badge in badges do
+		local tag = label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + (i - (#badges + 1) / 2) * 0.16, 0.93),
+			Size = UDim2.fromScale(0.15, 0.045),
+			Text = badge[1],
+			TextColor3 = badge[2],
+			Parent = gui,
+		})
+		local pop = Instance.new("UIScale")
+		pop.Scale = 2
+		pop.Parent = tag
+		TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
 	if isNew then
-		local newTag = label({
-			AnchorPoint = Vector2.new(0.5, 1),
-			-- On big hatches the rarity banner takes the top, so NEW! moves aside
-			Position = if big then UDim2.fromScale(0.95, 0.3) else UDim2.fromScale(0.5, 0.05),
-			Size = UDim2.fromScale(0.5, 0.12),
-			Rotation = if big then 12 else -8,
+		label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.68, 0.32),
+			Size = UDim2.fromScale(0.16, 0.07),
+			Rotation = 12,
 			Text = "NEW!",
 			TextColor3 = Color3.fromRGB(255, 230, 60),
-			Parent = stage,
+			Parent = gui,
 		})
-		local _ = newTag
 	end
-
-	if big then
+	if big or (mutationInfo and mutationInfo.multiplier >= 10) then
 		-- Huge rarity banner that punches in
 		local banner = label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, -0.02),
-			Size = UDim2.fromScale(2.4, 0.4),
-			Rotation = -6,
-			Text = string.upper(info.rarity) .. string.rep("!", math.min(rank - 4, 3)),
-			TextColor3 = rarityColor,
-			Parent = stage,
+			Position = UDim2.fromScale(0.5, 0.17),
+			Size = UDim2.fromScale(0.8, 0.13),
+			Rotation = -4,
+			Text = string.upper(if big then info.rarity else mutationInfo.name)
+				.. string.rep("!", math.clamp(rank - 4, 1, 3)),
+			TextColor3 = highlight,
+			Parent = gui,
 		})
 		local scale = Instance.new("UIScale")
 		scale.Scale = 3
 		scale.Parent = banner
-		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 0.5 }):Play()
-		-- Confetti rain
-		for _ = 1, 30 + (rank - 5) * 20 do
-			local bit = Instance.new("Frame")
-			bit.BorderSizePixel = 0
-			bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
-			bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
-			bit.Rotation = math.random(0, 360)
-			bit.BackgroundColor3 = if rainbow
-				then Color3.fromHSV(math.random(), 0.6, 1)
-				else rarityColor:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
-			bit.ZIndex = 4
-			bit.Parent = dim
-			TweenService
-				:Create(bit, TweenInfo.new(1.6 + math.random() * 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-					Position = UDim2.fromScale(bit.Position.X.Scale + (math.random() - 0.5) * 0.2, 1.1),
-					Rotation = bit.Rotation + math.random(-360, 360),
-				})
-				:Play()
-		end
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
+	local hint = label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.995),
+		Size = UDim2.fromScale(0.3, 0.03),
+		Text = "Click to continue",
+		TextTransparency = 0.4,
+		Parent = gui,
+	})
+	local _ = hint
 
-	local spinStart = os.clock()
-	connection:Disconnect()
-	connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - spinStart
-		rays.Rotation += if big then 1.2 else 0.6
-		if rainbow then
-			for i, ray in rays:GetChildren() do
-				ray.BackgroundColor3 = Color3.fromHSV((t * 0.4 + i / rayCount) % 1, 0.6, 1)
-			end
-		end
-		if big then
-			puff:PivotTo(CFrame.new(0, math.sin(t * 2) * 0.3, 0) * CFrame.Angles(0, t * 1.4, 0))
-			if t < 0.5 then
-				stage.Position = UDim2.new(0.5, math.random(-8, 8), 0.45, math.random(-8, 8))
-			else
-				stage.Position = UDim2.fromScale(0.5, 0.45)
-			end
-		else
-			puff:PivotTo(CFrame.Angles(0, math.sin(t * 1.5) * 0.6, 0))
+	-- Show it off until the time is up, you click, or another egg is waiting
+	skipReveal = false
+	local clickConnection = UserInputService.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			skipReveal = true
 		end
 	end)
+	local revealStart = os.clock()
+	while os.clock() - revealStart < revealTime do
+		if #queue > 0 or (skipReveal and os.clock() - revealStart > 0.5) then
+			break
+		end
+		task.wait()
+	end
+	clickConnection:Disconnect()
 
-	task.wait(if big then 3.4 else 2.2)
-	connection:Disconnect()
-	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-	for _, d in dim:GetDescendants() do
+	-- Fade out
+	if starRain then
+		starRain.Rate = 0
+	end
+	TweenService:Create(backdrop, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	for _, d in gui:GetDescendants() do
 		if d:IsA("TextLabel") then
-			TweenService:Create(d, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(d, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
 		end
 	end
-	task.wait(0.3)
-	dim:Destroy()
-	flash:Destroy()
-	local __ = rarityLabel
+	for _, ray in rays do
+		TweenService:Create(ray, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	end
+	local shrinkStart = os.clock()
+	while os.clock() - shrinkStart < 0.25 do
+		puff:ScaleTo(math.max(fitScale * (1 - (os.clock() - shrinkStart) / 0.25), fitScale * 0.02))
+		task.wait()
+	end
+	connection:Disconnect()
+	folder:Destroy()
+	gui:Destroy()
 end
 
-function Effects.QueueHatch(eggId: string, puffId: string, isNew: boolean)
-	table.insert(queue, { eggId, puffId, isNew })
+local function runQueue()
 	if playing then
 		return
 	end
 	playing = true
 	while #queue > 0 do
 		local item = table.remove(queue, 1)
-		playHatch(item[1], item[2], item[3])
+		local ok, err = pcall(playHatch, item.eggId, item.puffId, item.isNew, item.size, item.mutation)
+		if not ok then
+			warn("[Hatch] " .. tostring(err))
+			local leftover = Workspace.CurrentCamera:FindFirstChild("HatchFx")
+			if leftover then
+				leftover:Destroy()
+			end
+			local leftoverGui = screen:FindFirstChild("HatchGui")
+			if leftoverGui then
+				leftoverGui:Destroy()
+			end
+		end
 	end
 	playing = false
+end
+
+function Effects.QueueHatch(eggId: string, puffId: string, isNew: boolean, size: string?, mutation: string?)
+	table.insert(queue, { eggId = eggId, puffId = puffId, isNew = isNew, size = size, mutation = mutation })
+	runQueue()
 end
 
 ------------------------------------------------------------------
@@ -4749,11 +5576,11 @@ local function playUnlock(zoneId: string)
 		return
 	end
 	local camera = Workspace.CurrentCamera
-	local angle = math.rad(zone.angle)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local layout = Config.ZoneLayout(zoneId)
+	local outward = layout.outward
 	local up = Vector3.new(0, 1, 0)
-	local gatePosition = outward * Config.GateDistance + up * (Config.SkyHeight + 10)
-	local zoneCenter = outward * Config.ZoneDistance + up * Config.SkyHeight
+	local gatePosition = layout.gate + up * 10
+	local zoneCenter = layout.center
 	local color = Config.RarityColors.Legendary
 
 	local function fly(cframe: CFrame, time: number)
@@ -4907,8 +5734,9 @@ function Effects.Play(kind: string, position: Vector3, color: Color3?, size: num
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins and speed at the bottom left, menu buttons
--- on the left, and the Shop, Index and Eggs windows.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins, income and island space at the bottom
+-- left, menu buttons on both sides, and the Shop, Index, Eggs, Travel and
+-- Sizes & Mutations windows.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5037,29 +5865,43 @@ local stats = new("Frame", {
 	Name = "Stats",
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 16, 1, -16),
-	Size = UDim2.fromOffset(360, 150),
-	BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(380, 160),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.15,
 	Parent = screen,
+}, {
+	corner(20),
+	stroke(Color3.fromRGB(15, 15, 30), 4),
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 160, 200)),
+	}),
 })
 fitScale(new("UIScale", { Parent = stats }))
 
 local BIG_FONT = Enum.Font.LuckiestGuy
-text({ Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(46, 46), Text = "👟", Parent = stats })
+-- Speed sits in a little pill on top of the card
+local speedPill = new("Frame", {
+	Position = UDim2.fromOffset(0, -50),
+	Size = UDim2.fromOffset(170, 42),
+	BackgroundColor3 = Color3.fromRGB(150, 60, 160),
+	Parent = stats,
+}, { corner(21), stroke(Color3.fromRGB(15, 15, 30), 3) })
+text({ Position = UDim2.fromOffset(8, 3), Size = UDim2.fromOffset(36, 36), Text = "👟", Parent = speedPill })
 local speedLabel = text({
 	Name = "Speed",
-	Position = UDim2.fromOffset(54, 2),
-	Size = UDim2.fromOffset(300, 44),
+	Position = UDim2.fromOffset(48, 4),
+	Size = UDim2.fromOffset(115, 34),
 	Font = BIG_FONT,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(255, 90, 230),
 	Text = "",
-	Parent = stats,
+	Parent = speedPill,
 })
-text({ Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(56, 56), Text = "💰", Parent = stats })
+text({ Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(56, 56), Text = "💰", Parent = stats })
 local coinsLabel = text({
 	Name = "Coins",
-	Position = UDim2.fromOffset(62, 48),
-	Size = UDim2.fromOffset(300, 62),
+	Position = UDim2.fromOffset(76, 8),
+	Size = UDim2.fromOffset(290, 58),
 	Font = BIG_FONT,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Color3.fromRGB(120, 255, 90),
@@ -5068,12 +5910,32 @@ local coinsLabel = text({
 })
 local incomeLabel = text({
 	Name = "Income",
-	Position = UDim2.fromOffset(4, 110),
-	Size = UDim2.fromOffset(360, 34),
+	Position = UDim2.fromOffset(78, 66),
+	Size = UDim2.fromOffset(290, 30),
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(140, 255, 140),
+	TextColor3 = Color3.fromRGB(170, 255, 170),
 	Text = "",
 	Parent = stats,
+})
+
+-- How full your island is: "7 / 12 Puffs"
+text({ Position = UDim2.fromOffset(14, 106), Size = UDim2.fromOffset(42, 42), Text = "🐾", Parent = stats })
+local capacityBack = new("Frame", {
+	Position = UDim2.fromOffset(64, 110),
+	Size = UDim2.fromOffset(300, 34),
+	BackgroundColor3 = Color3.fromRGB(15, 18, 40),
+	Parent = stats,
+}, { corner(17) })
+local capacityFill = new("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromRGB(90, 210, 255),
+	Parent = capacityBack,
+}, { corner(17) })
+local capacityLabel = text({
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 2,
+	Text = "",
+	Parent = capacityBack,
 })
 
 local function coinValue(): number
@@ -5086,8 +5948,21 @@ local displayedCoins = 0
 local function refreshStats()
 	local speedLevel = player:GetAttribute("Upgrade_Speed") or 0
 	local walkSpeed = Config.NormalWalkSpeed + speedLevel * Config.GetUpgrade("Speed").perLevel
-	speedLabel.Text = tostring(walkSpeed) .. if player:GetAttribute("Sprinting") then "  RUN!" else ""
+	speedLabel.Text = tostring(walkSpeed) .. if player:GetAttribute("Sprinting") then " RUN!" else ""
 	incomeLabel.Text = "+" .. Format.Short(player:GetAttribute("Income") or 0) .. " coins/s"
+	local count = player:GetAttribute("PuffCount") or 0
+	local capacity = player:GetAttribute("Capacity") or Config.BaseSlots
+	local full = count >= capacity
+	capacityLabel.Text = if full
+		then count .. " / " .. capacity .. "  FULL!"
+		else count .. " / " .. capacity .. " Puffs"
+	capacityFill.BackgroundColor3 = if full
+		then Color3.fromRGB(255, 90, 90)
+		elseif count >= capacity - 1 then Color3.fromRGB(255, 200, 70)
+		else Color3.fromRGB(90, 210, 255)
+	TweenService
+		:Create(capacityFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(count / capacity, 0, 1), 1) })
+		:Play()
 end
 
 -- Coins count up smoothly instead of jumping.
@@ -5549,7 +6424,7 @@ for order, egg in Config.Eggs do
 			Size = UDim2.new(1, -24, 0, 30),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Config.RarityColors[info.rarity],
-			Text = info.name .. "  " .. percent .. "%",
+			Text = info.name .. "  " .. percent .. "%  +" .. Format.Short(info.income) .. "/s",
 			Parent = column,
 		})
 	end
@@ -5567,13 +6442,123 @@ for order, egg in Config.Eggs do
 end
 
 ------------------------------------------------------------------
+-- Bonuses window: what sizes and mutations do
+------------------------------------------------------------------
+local _, bonusBody = makeWindow("Sizes & Mutations", Color3.fromRGB(190, 90, 255))
+local function bonusColumn(x: number, heading: string, rows)
+	local column = new("Frame", {
+		Position = UDim2.new(x, if x == 0 then 0 else 6, 0, 0),
+		Size = UDim2.new(0.5, -6, 1, 0),
+		BackgroundColor3 = DARK,
+		Parent = bonusBody,
+	}, { corner(14) })
+	text({ Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 44), Text = heading, Parent = column })
+	for i, row in rows do
+		text({
+			Position = UDim2.fromOffset(16, 60 + (i - 1) * 52),
+			Size = UDim2.new(1, -32, 0, 40),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = row[2],
+			Text = row[1],
+			Parent = column,
+		})
+	end
+	return column
+end
+local sizeRows = {}
+for _, id in Config.SizeOrder do
+	local size = Config.Sizes[id]
+	table.insert(sizeRows, {
+		(if size.name == "" then "Normal" else size.name)
+			.. "   "
+			.. size.odds
+			.. "%   x"
+			.. size.multiplier
+			.. " coins",
+		size.color,
+	})
+end
+local mutationRows = {}
+for _, id in Config.MutationOrder do
+	local mutation = Config.Mutations[id]
+	table.insert(mutationRows, {
+		mutation.name .. "   " .. mutation.chance .. "%   x" .. mutation.multiplier .. " coins",
+		mutation.color,
+	})
+end
+table.insert(mutationRows, { "🌙 Twice as likely at night!", Color3.fromRGB(200, 190, 255) })
+bonusColumn(0, "📏 Sizes", sizeRows)
+bonusColumn(0.5, "✨ Mutations", mutationRows)
+
+------------------------------------------------------------------
+-- Travel window: go home, to the hub, or to a world you unlocked
+------------------------------------------------------------------
+local _, travelBody = makeWindow("Travel", Color3.fromRGB(60, 190, 200))
+local travelList = new("ScrollingFrame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 8,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Parent = travelBody,
+}, {
+	new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(255, 120),
+		CellPadding = UDim2.fromOffset(12, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+local travelButtons = {}
+local function travelCard(order: number, target: string, title: string, color: Color3)
+	local card = new("Frame", { LayoutOrder = order, BackgroundColor3 = DARK, Parent = travelList }, { corner(14) })
+	text({ Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 38), Text = title, Parent = card })
+	local go = button({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.new(1, -24, 0, 58),
+		BackgroundColor3 = color,
+		Text = "Go!",
+		Parent = card,
+	}, function()
+		remotes.Teleport:FireServer(target)
+		if openWindow then
+			openWindow.Visible = false
+			openWindow = nil
+		end
+	end)
+	travelButtons[target] = go
+end
+travelCard(1, "Home", "🏠 My Island", Color3.fromRGB(70, 200, 90))
+travelCard(2, "Hub", "🌟 Golden Arena", Color3.fromRGB(230, 170, 40))
+local zoneOrder = {}
+for zoneId, zone in Config.Zones do
+	table.insert(zoneOrder, { id = zoneId, zone = zone })
+end
+table.sort(zoneOrder, function(a, b)
+	return a.zone.unlockCost < b.zone.unlockCost
+end)
+for i, entry in zoneOrder do
+	travelCard(2 + i, entry.id, entry.zone.name, Color3.fromRGB(80, 140, 255))
+end
+
+local function refreshTravel()
+	for _, entry in zoneOrder do
+		local go = travelButtons[entry.id]
+		local unlocked = player:GetAttribute("Unlocked_" .. entry.id) == true
+		go.Text = if unlocked then "Go!" else "🔒 " .. Format.Short(entry.zone.unlockCost)
+		go.BackgroundColor3 = if unlocked then Color3.fromRGB(80, 140, 255) else Color3.fromRGB(110, 110, 130)
+	end
+end
+
+------------------------------------------------------------------
 -- Menu buttons on the left
 ------------------------------------------------------------------
 local menu = new("Frame", {
 	Name = "Menu",
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 16, 0.45, 0),
-	Size = UDim2.fromOffset(220, 260),
+	Position = UDim2.new(0, 16, 0.42, 0),
+	Size = UDim2.fromOffset(220, 270),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, { new("UIListLayout", { Padding = UDim.new(0, 12) }) })
@@ -5583,12 +6568,14 @@ local function openFromMenu(title: string)
 	toggleWindow(title)
 	refreshShop()
 	refreshIndex()
+	refreshTravel()
 end
 
 for _, entry in
 	{
 		{ title = "Shop", label = "🛒 Shop", color = Color3.fromRGB(240, 60, 70) },
 		{ title = "Puff Index", label = "📖 Index", color = Color3.fromRGB(60, 170, 255) },
+		{ title = "Travel", label = "🌍 Travel", color = Color3.fromRGB(60, 190, 200) },
 	}
 do
 	button({
@@ -5606,16 +6593,24 @@ end
 local side = new("Frame", {
 	Name = "Side",
 	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -16, 0.5, 0),
-	Size = UDim2.fromOffset(90, 200),
+	Position = UDim2.new(1, -16, 0.45, 0),
+	Size = UDim2.fromOffset(90, 300),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, { new("UIListLayout", { Padding = UDim.new(0, 14) }) })
 fitScale(new("UIScale", { Parent = side }))
+button({
+	Size = UDim2.fromOffset(86, 86),
+	BackgroundColor3 = Color3.fromRGB(70, 200, 90),
+	Text = "🏠",
+	Parent = side,
+}, function()
+	remotes.Teleport:FireServer("Home")
+end)
 for _, entry in
 	{
-		{ title = "Eggs", label = "🥚", color = Color3.fromRGB(240, 60, 70) },
-		{ title = "Puff Index", label = "🐾", color = Color3.fromRGB(255, 140, 50) },
+		{ title = "Eggs", label = "🥚", color = Color3.fromRGB(255, 140, 50) },
+		{ title = "Sizes & Mutations", label = "✨", color = Color3.fromRGB(190, 90, 255) },
 	}
 do
 	button({
@@ -5640,6 +6635,9 @@ function Hud.Start()
 		if windows["Puff Index"].Visible then
 			refreshIndex()
 		end
+		if windows["Travel"].Visible then
+			refreshTravel()
+		end
 	end)
 	task.spawn(function()
 		local leaderstats = player:WaitForChild("leaderstats")
@@ -5652,6 +6650,7 @@ function Hud.Start()
 	refreshStats()
 	refreshShop()
 	refreshIndex()
+	refreshTravel()
 end
 
 return Hud

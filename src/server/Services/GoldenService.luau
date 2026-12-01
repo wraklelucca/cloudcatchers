@@ -289,8 +289,9 @@ local function deliver(player: Player)
 	if data and ctx.Puffs.FreeSlot(player) then
 		local isNew = not data.discovered[id]
 		ctx.Progress.Discover(player, id, true)
-		ctx.Puffs.AddPuff(player, id)
-		ctx.Remotes.Hatched:FireClient(player, "Golden", id, isNew)
+		local size, mutation = ctx.Puffs.RollExtras()
+		ctx.Puffs.AddPuff(player, id, size, mutation)
+		ctx.Remotes.Hatched:FireClient(player, "Golden", id, isNew, size, mutation)
 	else
 		-- Island full: pay out a big pile of coins instead.
 		local coins = math.max(1000, ctx.Puffs.IncomePerSecond(player) * 600)

@@ -1,14 +1,17 @@
--- Juicy screen effects: the egg hatch animation and "+coins" pop-ups.
+-- Juicy effects: the egg hatch animation, "+coins" pop-ups, world-unlock
+-- cinematic and the effects the server sends (hits, bursts, fireworks).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local PuffModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PuffModel"))
+local EggModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggModel"))
 
 local Effects = {}
 
@@ -40,257 +43,483 @@ end
 
 ------------------------------------------------------------------
 -- Hatch animation
+-- The egg drops in right in front of your camera, shakes harder and harder,
+-- cracks open (the top flies off) and the Puff pops out. It all happens in
+-- the 3D world, only on your screen, so particles, lights and neon glow
+-- work, and it costs far less than drawing models in a ViewportFrame.
+-- One egg at a time: the server won't let you open the next one until this
+-- one has cracked. Click (or tap) to skip the reveal.
 ------------------------------------------------------------------
 local queue = {}
 local playing = false
+local skipReveal = false
 
--- Shows a 3D model in a ViewportFrame with its own camera.
-local function viewport(parent: Instance, model: Model, distance: number)
-	local frame = Instance.new("ViewportFrame")
-	frame.BackgroundTransparency = 1
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.Ambient = Color3.fromRGB(200, 200, 210)
-	frame.LightColor = Color3.new(1, 1, 1)
-	frame.LightDirection = Vector3.new(-1, -1, -1)
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -distance), Vector3.new(0, 0, 0))
-	camera.Parent = frame
-	frame.CurrentCamera = camera
-	model:PivotTo(CFrame.new())
-	model.Parent = frame
-	frame.Parent = parent
-	return frame, camera
+local DROP = 0.3
+local SHAKE = 1.2
+local SHAKE_BIG = 2.3 -- Legendary and up: longer, glowing build-up
+local REVEAL = 2.4
+local REVEAL_BIG = 3.4
+local EGG_DISTANCE = 6 -- studs in front of the camera
+local WHITE = Color3.new(1, 1, 1)
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+local function fxPart(parent: Instance, props): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
 end
 
-local function playHatch(eggId: string, puffId: string, isNew: boolean)
+-- A particle emitter that only fires when told to (Emit) unless Rate is given.
+local function fxEmitter(parent: Instance, props): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Rate = 0
+	e.LightEmission = 1
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+local function easeOutBack(t: number): number
+	local c1 = 1.70158
+	local c3 = c1 + 1
+	return 1 + c3 * (t - 1) ^ 3 + c1 * (t - 1) ^ 2
+end
+
+local function playHatch(eggId: string, puffId: string, isNew: boolean, size: string?, mutation: string?)
 	-- "Golden" is the prize from the Golden Puff event, not a real egg
 	local egg = Config.GetEgg(eggId) or { name = "Golden Puff", color = Color3.fromRGB(255, 205, 60) }
 	local info = Config.Puffs[puffId]
+	if not info then
+		return
+	end
 	local rarityColor = Config.RarityColors[info.rarity]
 	local rank = table.find(Config.RarityOrder, info.rarity) or 1
-	local big = rank >= 5 -- Legendary and up get the big show
-	local rainbow = rank == 6 or rank == 9
-	local rayCount = if big then 12 else 6
+	local big = rank >= 5
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	local sizeInfo = Config.Sizes[size or "Normal"] or Config.Sizes.Normal
+	local rainbow = rank == 6 or rank == 9 or mutation == "Rainbow"
+	local highlight = if mutationInfo then mutationInfo.color else rarityColor
+	local shakeTime = if big then SHAKE_BIG else SHAKE
+	local revealTime = if big then REVEAL_BIG else REVEAL
+	local openAt = DROP + shakeTime
 
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = Color3.new(0, 0, 0)
-	dim.BackgroundTransparency = 1
-	dim.Parent = screen
-	TweenService:Create(dim, TweenInfo.new(0.25), { BackgroundTransparency = 0.45 }):Play()
+	local camera = Workspace.CurrentCamera
+	local folder = Instance.new("Folder")
+	folder.Name = "HatchFx"
+	folder.Parent = camera
+	local gui = Instance.new("Frame")
+	gui.Name = "HatchGui"
+	gui.BackgroundTransparency = 1
+	gui.Size = UDim2.fromScale(1, 1)
+	gui.Parent = screen
 
-	local stage = Instance.new("Frame")
-	stage.AnchorPoint = Vector2.new(0.5, 0.5)
-	stage.Position = UDim2.fromScale(0.5, 0.45)
-	stage.Size = UDim2.fromScale(0.5, 0.6)
-	stage.BackgroundTransparency = 1
-	stage.Parent = dim
-	local aspect = Instance.new("UIAspectRatioConstraint")
-	aspect.AspectRatio = 1
-	aspect.Parent = stage
-
-	-- Spinning light rays behind everything
-	local rays = Instance.new("Frame")
-	rays.AnchorPoint = Vector2.new(0.5, 0.5)
-	rays.Position = UDim2.fromScale(0.5, 0.5)
-	rays.Size = UDim2.fromScale(1.2, 1.2)
-	rays.BackgroundTransparency = 1
-	rays.Parent = stage
-	for i = 0, rayCount - 1 do
-		local ray = Instance.new("Frame")
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Position = UDim2.fromScale(0.5, 0.5)
-		ray.Size = UDim2.fromScale(0.12, 1)
-		ray.Rotation = i * 180 / rayCount
-		ray.BorderSizePixel = 0
-		ray.BackgroundColor3 = egg.color
-		ray.BackgroundTransparency = 0.7
-		ray.Parent = rays
+	-- A dark curtain behind the egg, and light rays spinning behind it
+	local backdrop = fxPart(folder, {
+		Name = "Backdrop",
+		Size = Vector3.new(140, 90, 0.2),
+		Color = Color3.fromRGB(8, 10, 28),
+		Transparency = 1,
+	})
+	local rayCount = if big then 12 else 7
+	local rays = {}
+	for i = 1, rayCount do
+		rays[i] = fxPart(folder, {
+			Name = "Ray",
+			Size = Vector3.new(0.7, 26, 0.05),
+			Color = egg.color,
+			Material = Enum.Material.Neon,
+			Transparency = 1,
+		})
 	end
 
-	-- The egg
-	local eggModel = Instance.new("Model")
-	local eggPart = Instance.new("Part")
-	eggPart.Shape = Enum.PartType.Ball
-	eggPart.Size = Vector3.new(3, 3.8, 3)
-	eggPart.Color = egg.color
-	eggPart.Material = Enum.Material.SmoothPlastic
-	eggPart.Anchored = true
-	eggPart.Parent = eggModel
-	local stripe = Instance.new("Part")
-	stripe.Shape = Enum.PartType.Cylinder
-	stripe.Size = Vector3.new(0.4, 3.05, 3.05)
-	stripe.CFrame = CFrame.Angles(0, 0, math.rad(90))
-	stripe.Color = Color3.new(1, 1, 1)
-	stripe.Anchored = true
-	stripe.Parent = eggModel
-	eggModel.PrimaryPart = eggPart
-	local eggView, eggCamera = viewport(stage, eggModel, 11)
+	-- The egg, made from the Blender pieces
+	local eggModel = EggModel.Build(egg.color, 3)
+	local pieces = {}
+	for _, part in eggModel:GetChildren() do
+		if part:IsA("BasePart") and part.Name ~= "Core" then
+			table.insert(pieces, {
+				part = part,
+				rel = part.CFrame, -- the model was built around the origin
+				top = string.find(part.Name, "Top") ~= nil,
+				color = part.Color,
+			})
+		end
+	end
+	eggModel.Parent = folder
 
-	local title = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.95),
-		Size = UDim2.fromScale(1.4, 0.12),
-		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
-		Parent = stage,
+	-- Effects that come out of the egg's middle
+	local core = fxPart(folder, { Name = "Core", Size = Vector3.one * 6, Transparency = 1 })
+	local center = Instance.new("Attachment")
+	center.Parent = core
+	local light = Instance.new("PointLight")
+	light.Color = highlight
+	light.Range = 14
+	light.Brightness = 0
+	light.Parent = core
+	local charge = fxEmitter(core, {
+		Shape = Enum.ParticleEmitterShape.Sphere,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
+		Speed = NumberRange.new(5, 7),
+		Lifetime = NumberRange.new(0.45, 0.6),
+		Size = NumberSequence.new(0.25, 0),
+		Color = ColorSequence.new(highlight, WHITE),
+	})
+	local shards = fxEmitter(center, {
+		Speed = NumberRange.new(12, 22),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.5, 0.9),
+		Drag = 3,
+		Acceleration = Vector3.new(0, -25, 0),
+		Size = NumberSequence.new(0.35, 0),
+		RotSpeed = NumberRange.new(-300, 300),
+		LightEmission = 0.2,
+		Color = ColorSequence.new(egg.color, egg.color:Lerp(WHITE, 0.6)),
+	})
+	local sparkle = fxEmitter(center, {
+		Speed = NumberRange.new(8, 18),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.6, 1.2),
+		Drag = 2.5,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Color = if rainbow
+			then ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 220, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+			})
+			else ColorSequence.new(highlight, WHITE),
+	})
+	local puffCloud = fxEmitter(center, {
+		Texture = SMOKE,
+		Speed = NumberRange.new(3, 7),
+		SpreadAngle = Vector2.new(180, 180),
+		Lifetime = NumberRange.new(0.8, 1.2),
+		Drag = 2,
+		LightEmission = 0,
+		Size = NumberSequence.new(1, 3.5),
+		Transparency = NumberSequence.new(0.2, 1),
+		RotSpeed = NumberRange.new(-60, 60),
+		Color = ColorSequence.new(WHITE),
+	})
+	local starRain = nil
+	if big then
+		local sky = fxPart(folder, { Name = "StarRain", Size = Vector3.new(18, 0.2, 4), Transparency = 1 })
+		starRain = fxEmitter(sky, {
+			EmissionDirection = Enum.NormalId.Bottom,
+			Speed = NumberRange.new(2, 5),
+			Lifetime = NumberRange.new(1.5, 2.2),
+			Size = NumberSequence.new(0.3, 0.1),
+			RotSpeed = NumberRange.new(-200, 200),
+			Color = sparkle.Color,
+		})
+	end
+	local wave = fxPart(folder, {
+		Name = "Shockwave",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.05, 0.1, 0.1),
+		Color = highlight,
+		Material = Enum.Material.Neon,
+		Transparency = 1,
 	})
 
-	-- Shake, faster and faster. Rare Puffs make the egg shake longer and
-	-- start glowing in the rarity's color, so you know something good is coming.
-	local shakeTime = if big then 2.9 else 1.8
-	local start = os.clock()
-	local connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - start
-		rays.Rotation += if big then 1.2 else 0.6
-		local strength = math.min(t / (shakeTime - 0.2), 1)
-		local wobble = math.sin(t * (10 + t * 18)) * 0.35 * strength
-		eggModel:PivotTo(CFrame.Angles(0, t * 0.8, wobble))
-		if big and t > 1.4 then
-			local glow = math.min((t - 1.4) / 1.2, 1)
-			eggPart.Color = egg.color:Lerp(rarityColor, glow)
-			eggPart.Material = Enum.Material.Neon
-			for _, ray in rays:GetChildren() do
-				ray.BackgroundColor3 = rarityColor
+	-- Texts
+	local title = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.8),
+		Size = UDim2.fromScale(0.7, 0.07),
+		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
+		Parent = gui,
+	})
+
+	-- The Puff waits, hidden, until the egg opens
+	local puff = PuffModel.Build(puffId)
+	PuffModel.Decorate(puff, size, mutation)
+	local mains = {}
+	for _, d in puff:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CastShadow = false
+			if d:GetAttribute("Main") then
+				table.insert(mains, d)
 			end
-			stage.Position = UDim2.new(0.5, math.random(-4, 4) * glow, 0.45, math.random(-4, 4) * glow)
+		end
+	end
+	local extents = puff:GetExtentsSize()
+	local fitScale = puff:GetScale() * (2.4 * sizeInfo.scale ^ 0.6) / math.max(extents.X, extents.Y, extents.Z)
+	local puffShown = false
+
+	local spinStart = os.clock()
+	local start = os.clock()
+	local opened = false
+	local nextTap = 1
+	local taps = { 0.35, 0.65, 0.88 }
+	local kick = 0
+
+	local connection = RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock() - start
+		local cam = camera.CFrame
+		local base = cam * CFrame.new(0, -0.2, -EGG_DISTANCE)
+		backdrop.CFrame = cam * CFrame.new(0, 0, -(EGG_DISTANCE + 6))
+		local fadeIn = math.min(t / DROP, 1)
+		backdrop.Transparency = 1 - 0.55 * fadeIn
+		local spin = (os.clock() - spinStart) * (if big then 0.9 else 0.5)
+		for i, ray in rays do
+			ray.CFrame = cam
+				* CFrame.new(0, -0.2, -(EGG_DISTANCE + 4))
+				* CFrame.Angles(0, 0, spin + i * math.pi / rayCount)
+			ray.Transparency = 1 - 0.25 * fadeIn
+			if rainbow and opened then
+				ray.Color = Color3.fromHSV((t * 0.3 + i / rayCount) % 1, 0.6, 1)
+			end
+		end
+		core.CFrame = base
+		wave.CFrame = base * CFrame.Angles(0, math.pi / 2, 0)
+
+		if not opened then
+			-- Drop in, then shake harder and harder
+			local drop = (1 - easeOutBack(math.min(t / DROP, 1))) * 5
+			local strength = math.clamp((t - DROP) / shakeTime, 0, 1)
+			local wobble = math.sin(t * (12 + 34 * strength)) * 0.28 * strength
+			if nextTap <= #taps and strength >= taps[nextTap] then
+				nextTap += 1
+				kick = 1
+				shards:Emit(5 + nextTap * 2)
+			end
+			kick = math.max(kick - dt * 6, 0)
+			local jitter = if big and strength > 0.5
+				then Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * 0.12 * strength
+				else Vector3.zero
+			local eggFrame = base
+				* CFrame.new(jitter + Vector3.new(0, drop - kick * 0.15, 0))
+				* CFrame.Angles(0, t * 0.6, wobble + kick * 0.12)
+			if big and strength > 0.45 then
+				local glow = (strength - 0.45) / 0.55
+				light.Brightness = glow * 4
+				for _, piece in pieces do
+					piece.part.Color = piece.color:Lerp(highlight, glow)
+				end
+				if not charge.Enabled then
+					charge.Rate = 60
+					charge.Enabled = true
+				end
+			end
+			for _, piece in pieces do
+				piece.part.CFrame = eggFrame * piece.rel
+			end
+			eggModel.PrimaryPart.CFrame = eggFrame
+		else
+			-- The shell flies apart
+			local u = t - openAt
+			local eggFrame = eggModel.PrimaryPart.CFrame
+			if u < 0.7 then
+				for _, piece in pieces do
+					local offset = if piece.top
+						then CFrame.new(3.5 * u, 6 * u - 5 * u * u, 1.5 * u) * CFrame.Angles(0, 0, -4 * u)
+						else CFrame.new(0, -5 * u * u, 0)
+					piece.part.CFrame = base * offset * (eggFrame.Rotation * piece.rel)
+					piece.part.Transparency = math.min(u / (if piece.top then 0.7 else 0.45), 1)
+				end
+			end
+			-- The Puff pops out and floats
+			local pop = math.min(u / 0.35, 1)
+			puff:ScaleTo(math.max(fitScale * easeOutBack(pop), fitScale * 0.02))
+			local turn = if big then u * 1.2 else math.sin(u * 1.5) * 0.5
+			puff:PivotTo(base * CFrame.new(0, math.sin(u * 2) * 0.15, 0) * CFrame.Angles(0, math.pi + turn, 0))
+			if rainbow then
+				for i, part in mains do
+					part.Color = Color3.fromHSV((u * 0.4 + i * 0.07) % 1, 0.5, 1)
+				end
+			end
+			light.Brightness = math.max(light.Brightness - dt * 4, if big then 1.5 else 0.8)
 		end
 	end)
-	task.wait(shakeTime)
-	stage.Position = UDim2.fromScale(0.5, 0.45)
 
-	-- Flash!
+	-- Wait until the egg opens
+	task.wait(openAt)
+	opened = true
+	charge.Enabled = false
+
+	-- Crack! Flash, shards, sparkles, a puff of cloud and a shockwave
 	local flash = Instance.new("Frame")
 	flash.Size = UDim2.fromScale(1, 1)
-	flash.BackgroundColor3 = if big then rarityColor:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.new(1, 1, 1)
-	flash.BackgroundTransparency = 0
+	flash.BackgroundColor3 = if big then highlight:Lerp(WHITE, 0.4) else WHITE
 	flash.ZIndex = 5
-	flash.Parent = screen
-	TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
-	eggView:Destroy()
-	local _ = eggCamera
-
-	-- The Puff appears, spinning
-	for _, ray in rays:GetChildren() do
-		ray.BackgroundColor3 = rarityColor
-		ray.BackgroundTransparency = 0.55
+	flash.Parent = gui
+	TweenService:Create(flash, TweenInfo.new(if big then 0.7 else 0.45), { BackgroundTransparency = 1 }):Play()
+	shards:Emit(if big then 40 else 25)
+	sparkle:Emit(if big then 70 else 35)
+	puffCloud:Emit(14)
+	light.Brightness = if big then 6 else 3
+	wave.Transparency = 0.15
+	TweenService:Create(wave, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, 11, 11),
+		Transparency = 1,
+	}):Play()
+	for _, ray in rays do
+		ray.Color = highlight
 	end
-	local puff = PuffModel.Build(puffId)
-	local view = viewport(stage, puff, info.size * 3.4)
-	view.Size = UDim2.fromScale(0.2, 0.2)
-	view.Position = UDim2.fromScale(0.4, 0.4)
-	TweenService:Create(
-		view,
-		TweenInfo.new(0.45, Enum.EasingStyle.Back),
-		{ Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, 0) }
-	):Play()
+	if starRain then
+		starRain.Rate = 35
+		starRain.Parent.CFrame = camera.CFrame * CFrame.new(0, 5, -EGG_DISTANCE - 1)
+	end
+	if not puffShown then
+		puffShown = true
+		puff.Parent = folder
+	end
 
-	title.Text = info.name
-	title.TextColor3 = rarityColor
-	local rarityLabel = label({
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 1.07),
-		Size = UDim2.fromScale(1.2, 0.08),
-		Text = info.rarity .. "  |  +" .. Format.Short(info.income) .. " coins/s",
-		Parent = stage,
+	-- Name, rarity and coins
+	title.Text = Config.PuffName(puffId, size, mutation)
+	title.TextColor3 = highlight
+	local income = Config.PuffIncome(puffId, size, mutation)
+	label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.865),
+		Size = UDim2.fromScale(0.6, 0.05),
+		Text = info.rarity .. "  |  +" .. Format.Short(income) .. " coins/s",
+		Parent = gui,
 	})
+	local badges = {}
+	if sizeInfo.name ~= "" then
+		table.insert(badges, { sizeInfo.name .. " x" .. sizeInfo.multiplier, sizeInfo.color })
+	end
+	if mutationInfo then
+		table.insert(badges, { mutationInfo.name .. " x" .. mutationInfo.multiplier, mutationInfo.color })
+	end
+	for i, badge in badges do
+		local tag = label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + (i - (#badges + 1) / 2) * 0.16, 0.93),
+			Size = UDim2.fromScale(0.15, 0.045),
+			Text = badge[1],
+			TextColor3 = badge[2],
+			Parent = gui,
+		})
+		local pop = Instance.new("UIScale")
+		pop.Scale = 2
+		pop.Parent = tag
+		TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
 	if isNew then
-		local newTag = label({
-			AnchorPoint = Vector2.new(0.5, 1),
-			-- On big hatches the rarity banner takes the top, so NEW! moves aside
-			Position = if big then UDim2.fromScale(0.95, 0.3) else UDim2.fromScale(0.5, 0.05),
-			Size = UDim2.fromScale(0.5, 0.12),
-			Rotation = if big then 12 else -8,
+		label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.68, 0.32),
+			Size = UDim2.fromScale(0.16, 0.07),
+			Rotation = 12,
 			Text = "NEW!",
 			TextColor3 = Color3.fromRGB(255, 230, 60),
-			Parent = stage,
+			Parent = gui,
 		})
-		local _ = newTag
 	end
-
-	if big then
+	if big or (mutationInfo and mutationInfo.multiplier >= 10) then
 		-- Huge rarity banner that punches in
 		local banner = label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, -0.02),
-			Size = UDim2.fromScale(2.4, 0.4),
-			Rotation = -6,
-			Text = string.upper(info.rarity) .. string.rep("!", math.min(rank - 4, 3)),
-			TextColor3 = rarityColor,
-			Parent = stage,
+			Position = UDim2.fromScale(0.5, 0.17),
+			Size = UDim2.fromScale(0.8, 0.13),
+			Rotation = -4,
+			Text = string.upper(if big then info.rarity else mutationInfo.name)
+				.. string.rep("!", math.clamp(rank - 4, 1, 3)),
+			TextColor3 = highlight,
+			Parent = gui,
 		})
 		local scale = Instance.new("UIScale")
 		scale.Scale = 3
 		scale.Parent = banner
-		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 0.5 }):Play()
-		-- Confetti rain
-		for _ = 1, 30 + (rank - 5) * 20 do
-			local bit = Instance.new("Frame")
-			bit.BorderSizePixel = 0
-			bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
-			bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
-			bit.Rotation = math.random(0, 360)
-			bit.BackgroundColor3 = if rainbow
-				then Color3.fromHSV(math.random(), 0.6, 1)
-				else rarityColor:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
-			bit.ZIndex = 4
-			bit.Parent = dim
-			TweenService
-				:Create(bit, TweenInfo.new(1.6 + math.random() * 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-					Position = UDim2.fromScale(bit.Position.X.Scale + (math.random() - 0.5) * 0.2, 1.1),
-					Rotation = bit.Rotation + math.random(-360, 360),
-				})
-				:Play()
-		end
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
+	local hint = label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.995),
+		Size = UDim2.fromScale(0.3, 0.03),
+		Text = "Click to continue",
+		TextTransparency = 0.4,
+		Parent = gui,
+	})
+	local _ = hint
 
-	local spinStart = os.clock()
-	connection:Disconnect()
-	connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - spinStart
-		rays.Rotation += if big then 1.2 else 0.6
-		if rainbow then
-			for i, ray in rays:GetChildren() do
-				ray.BackgroundColor3 = Color3.fromHSV((t * 0.4 + i / rayCount) % 1, 0.6, 1)
-			end
-		end
-		if big then
-			puff:PivotTo(CFrame.new(0, math.sin(t * 2) * 0.3, 0) * CFrame.Angles(0, t * 1.4, 0))
-			if t < 0.5 then
-				stage.Position = UDim2.new(0.5, math.random(-8, 8), 0.45, math.random(-8, 8))
-			else
-				stage.Position = UDim2.fromScale(0.5, 0.45)
-			end
-		else
-			puff:PivotTo(CFrame.Angles(0, math.sin(t * 1.5) * 0.6, 0))
+	-- Show it off until the time is up, you click, or another egg is waiting
+	skipReveal = false
+	local clickConnection = UserInputService.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			skipReveal = true
 		end
 	end)
+	local revealStart = os.clock()
+	while os.clock() - revealStart < revealTime do
+		if #queue > 0 or (skipReveal and os.clock() - revealStart > 0.5) then
+			break
+		end
+		task.wait()
+	end
+	clickConnection:Disconnect()
 
-	task.wait(if big then 3.4 else 2.2)
-	connection:Disconnect()
-	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-	for _, d in dim:GetDescendants() do
+	-- Fade out
+	if starRain then
+		starRain.Rate = 0
+	end
+	TweenService:Create(backdrop, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	for _, d in gui:GetDescendants() do
 		if d:IsA("TextLabel") then
-			TweenService:Create(d, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(d, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
 		end
 	end
-	task.wait(0.3)
-	dim:Destroy()
-	flash:Destroy()
-	local __ = rarityLabel
+	for _, ray in rays do
+		TweenService:Create(ray, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+	end
+	local shrinkStart = os.clock()
+	while os.clock() - shrinkStart < 0.25 do
+		puff:ScaleTo(math.max(fitScale * (1 - (os.clock() - shrinkStart) / 0.25), fitScale * 0.02))
+		task.wait()
+	end
+	connection:Disconnect()
+	folder:Destroy()
+	gui:Destroy()
 end
 
-function Effects.QueueHatch(eggId: string, puffId: string, isNew: boolean)
-	table.insert(queue, { eggId, puffId, isNew })
+local function runQueue()
 	if playing then
 		return
 	end
 	playing = true
 	while #queue > 0 do
 		local item = table.remove(queue, 1)
-		playHatch(item[1], item[2], item[3])
+		local ok, err = pcall(playHatch, item.eggId, item.puffId, item.isNew, item.size, item.mutation)
+		if not ok then
+			warn("[Hatch] " .. tostring(err))
+			local leftover = Workspace.CurrentCamera:FindFirstChild("HatchFx")
+			if leftover then
+				leftover:Destroy()
+			end
+			local leftoverGui = screen:FindFirstChild("HatchGui")
+			if leftoverGui then
+				leftoverGui:Destroy()
+			end
+		end
 	end
 	playing = false
+end
+
+function Effects.QueueHatch(eggId: string, puffId: string, isNew: boolean, size: string?, mutation: string?)
+	table.insert(queue, { eggId = eggId, puffId = puffId, isNew = isNew, size = size, mutation = mutation })
+	runQueue()
 end
 
 ------------------------------------------------------------------
@@ -412,11 +641,11 @@ local function playUnlock(zoneId: string)
 		return
 	end
 	local camera = Workspace.CurrentCamera
-	local angle = math.rad(zone.angle)
-	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local layout = Config.ZoneLayout(zoneId)
+	local outward = layout.outward
 	local up = Vector3.new(0, 1, 0)
-	local gatePosition = outward * Config.GateDistance + up * (Config.SkyHeight + 10)
-	local zoneCenter = outward * Config.ZoneDistance + up * Config.SkyHeight
+	local gatePosition = layout.gate + up * 10
+	local zoneCenter = layout.center
 	local color = Config.RarityColors.Legendary
 
 	local function fly(cframe: CFrame, time: number)
