@@ -195,9 +195,10 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 	if isNew then
 		local newTag = label({
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale(0.5, 0.05),
+			-- On big hatches the rarity banner takes the top, so NEW! moves aside
+			Position = if big then UDim2.fromScale(0.95, 0.3) else UDim2.fromScale(0.5, 0.05),
 			Size = UDim2.fromScale(0.5, 0.12),
-			Rotation = -8,
+			Rotation = if big then 12 else -8,
 			Text = "NEW!",
 			TextColor3 = Color3.fromRGB(255, 230, 60),
 			Parent = stage,
