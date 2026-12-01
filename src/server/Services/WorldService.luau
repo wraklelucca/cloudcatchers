@@ -146,7 +146,7 @@ local function buildHub()
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.CFrame = cframe * CFrame.new(0, 2.5, 0)
+	spawn.CFrame = cframe * CFrame.new(0, 2.5, -Config.HubRadius + 12)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Color = Color3.fromRGB(150, 210, 255)
@@ -154,8 +154,53 @@ local function buildHub()
 	spawn.Transparency = 0.5
 	spawn.Parent = hub
 
-	local sign = invisiblePart(hub, cframe * CFrame.new(0, 16, 0))
-	WorldService.MakeLabel(sign, "CLOUD SNATCHERS", UDim2.fromOffset(500, 90), 400)
+	local sign = invisiblePart(hub, cframe * CFrame.new(0, 34, 0))
+	WorldService.MakeLabel(sign, "CLOUD SNATCHERS", UDim2.fromOffset(500, 90), 500)
+
+	-- The Golden Puff arena in the middle: a golden ring and glowing pillars
+	newPart(hub, {
+		Name = "ArenaRing",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 26, 26),
+		CFrame = cframe * CFrame.new(0, 2.1, 0) * UP_ROTATION,
+		Color = Color3.fromRGB(255, 205, 60),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	newPart(hub, {
+		Name = "ArenaFloor",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 23, 23),
+		CFrame = cframe * CFrame.new(0, 2.2, 0) * UP_ROTATION,
+		Color = Color3.fromRGB(255, 245, 210),
+		Material = Enum.Material.Marble,
+		CanCollide = false,
+	})
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local pillar = newPart(hub, {
+			Name = "ArenaPillar",
+			Size = Vector3.new(2, 7, 2),
+			CFrame = cframe * CFrame.new(math.cos(a) * 16, 5.5, math.sin(a) * 16),
+			Color = Color3.fromRGB(255, 240, 200),
+			Material = Enum.Material.Marble,
+		})
+		local orb = newPart(hub, {
+			Name = "ArenaOrb",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 2.4,
+			CFrame = pillar.CFrame * CFrame.new(0, 4.6, 0),
+			Color = Color3.fromRGB(255, 205, 60),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 205, 60)
+		light.Range = 14
+		light.Parent = orb
+	end
+	local arenaSign = invisiblePart(hub, cframe * CFrame.new(0, 24, 0))
+	WorldService.MakeLabel(arenaSign, "🌟 GOLDEN PUFF ARENA 🌟", UDim2.fromOffset(380, 60), 300)
 end
 
 local function buildBridge(fromPoint: Vector3, toPoint: Vector3)
@@ -395,6 +440,22 @@ local THEMES = {
 		particle = Color3.fromRGB(255, 230, 120),
 		gate = Color3.fromRGB(255, 100, 190),
 	},
+	Storm = {
+		ground = Color3.fromRGB(85, 95, 120),
+		groundMaterial = Enum.Material.Slate,
+		cloud = Color3.fromRGB(60, 65, 90),
+		detail = Color3.fromRGB(255, 235, 80),
+		particle = Color3.fromRGB(190, 210, 255),
+		gate = Color3.fromRGB(120, 140, 255),
+	},
+	Rainbow = {
+		ground = Color3.fromRGB(255, 250, 255),
+		groundMaterial = Enum.Material.SmoothPlastic,
+		cloud = Color3.fromRGB(255, 225, 245),
+		detail = Color3.fromRGB(255, 120, 255),
+		particle = Color3.fromRGB(255, 255, 255),
+		gate = Color3.fromRGB(255, 140, 255),
+	},
 	Cosmic = {
 		ground = Color3.fromRGB(40, 30, 70),
 		groundMaterial = Enum.Material.Slate,
@@ -449,6 +510,45 @@ local function decorate(model: Model, theme: string, cframe: CFrame, radius: num
 				CFrame = at(x, z, h + 2) * CFrame.Angles(0, a, 0),
 				Color = if i % 2 == 0 then colors.detail else Color3.fromRGB(120, 220, 255),
 			})
+		elseif theme == "Storm" then
+			-- Dark spires with a crackling lightning tip
+			local h = 9 + (i % 3) * 4
+			newPart(model, {
+				Name = "StormSpire",
+				Size = Vector3.new(2.5, h, 2.5),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0.1 * (i % 2), a, 0.1),
+				Color = colors.cloud,
+				Material = Enum.Material.Slate,
+			})
+			local tip = newPart(model, {
+				Name = "Lightning",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 2,
+				CFrame = at(x, z, h + 1),
+				Color = colors.detail,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Color = ColorSequence.new(colors.detail)
+			sparks.LightEmission = 1
+			sparks.Rate = 12
+			sparks.Lifetime = NumberRange.new(0.1, 0.25)
+			sparks.Speed = NumberRange.new(10, 20)
+			sparks.SpreadAngle = Vector2.new(180, 180)
+			sparks.Size = NumberSequence.new(0.4, 0)
+			sparks.Parent = tip
+		elseif theme == "Rainbow" then
+			-- Crystal pillars in every color of the rainbow
+			local h = 6 + (i % 3) * 3
+			newPart(model, {
+				Name = "RainbowCrystal",
+				Size = Vector3.new(2.5, h, 2.5),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0.15, a, 0.15),
+				Color = Color3.fromHSV(i / 9, 0.55, 1),
+				Material = Enum.Material.Glass,
+				Transparency = 0.15,
+			})
 		elseif theme == "Cosmic" then
 			local orb = newPart(model, {
 				Name = "FloatingStar",
@@ -463,6 +563,25 @@ local function decorate(model: Model, theme: string, cframe: CFrame, radius: num
 			light.Color = colors.detail
 			light.Range = 12
 			light.Parent = orb
+		end
+	end
+
+	if theme == "Rainbow" then
+		-- A giant rainbow arch across the world
+		for band = 0, 5 do
+			local archRadius = radius * 0.8 - band * 2.2
+			for step = 0, 16 do
+				local a = step / 16 * math.pi
+				newPart(model, {
+					Name = "RainbowArch",
+					Size = Vector3.new(archRadius * math.pi / 15, 2.2, 2.2),
+					CFrame = at(math.cos(a) * archRadius, 10, math.sin(a) * archRadius)
+						* CFrame.Angles(0, 0, a + math.pi / 2),
+					Color = Color3.fromHSV(band / 6, 0.7, 1),
+					Material = Enum.Material.Neon,
+					CanCollide = false,
+				})
+			end
 		end
 	end
 
@@ -497,7 +616,7 @@ local function buildZone(zoneId: string)
 	local angle = math.rad(zone.angle)
 	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
 	local radius = 55
-	local center = outward * 290 + Vector3.new(0, Config.SkyHeight, 0)
+	local center = outward * Config.ZoneDistance + Vector3.new(0, Config.SkyHeight, 0)
 	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
 
 	local model = Instance.new("Model")
@@ -602,8 +721,8 @@ local moonEgg: BasePart? = nil
 local function buildMoonAltar()
 	for _, egg in Config.Eggs do
 		if egg.nightOnly then
-			local angle = math.rad(157.5) -- between two bridges
-			local position = Vector3.new(math.cos(angle) * 17, Config.SkyHeight + 2, math.sin(angle) * 17)
+			local angle = math.rad(165) -- between two bridges
+			local position = Vector3.new(math.cos(angle) * 32, Config.SkyHeight + 2, math.sin(angle) * 32)
 			moonEgg = buildPublicEgg(worldFolder, egg, CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 		end
 	end

@@ -141,7 +141,11 @@ local function knockBack(attacker: Player, attackerRoot: BasePart, target: Playe
 	label.Parent = gui
 	Debris:AddItem(burst, 1)
 
+	-- Stars and a ring on every screen, and a camera shake for whoever got hit
+	ctx.Remotes.Fx:FireAllClients("Hit", root.Position, Color3.fromRGB(255, 220, 60), 10)
+	ctx.Remotes.Fx:FireClient(target, "Shake", root.Position, nil, 0.5)
 	ctx.Steal.OnBonked(target)
+	ctx.Golden.OnBonked(target)
 	ctx.Notify(target, "BONK! " .. attacker.DisplayName .. " got you!", Color3.fromRGB(255, 170, 90))
 end
 

@@ -59,6 +59,9 @@ function ProgressService.ApplySpeed(player: Player)
 	if ctx.Steal.IsCarrying(player) then
 		speed *= Config.CarrySpeedFactor
 	end
+	if ctx.Golden.IsCarrying(player) then
+		speed *= Config.Golden.CarrySpeedFactor
+	end
 	humanoid.WalkSpeed = speed
 end
 

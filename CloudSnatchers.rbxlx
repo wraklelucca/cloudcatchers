@@ -4,12 +4,13 @@
 local Config = {}
 
 -- World
-Config.MaxIslands = 8
+Config.MaxIslands = 12 -- set the server's max players to this too
 Config.SlotsPerIsland = 10
 Config.SkyHeight = 150 -- how high the islands float
-Config.HubRadius = 30 -- size of the middle island
+Config.HubRadius = 48 -- size of the middle island (the Golden Puff arena)
 Config.IslandRadius = 40 -- size of each player island
-Config.IslandDistance = 150 -- distance from the middle to each island
+Config.IslandDistance = 215 -- distance from the middle to each island
+Config.ZoneDistance = 400 -- distance from the middle to each world
 
 -- Economy
 Config.StartingCoins = 50
@@ -33,7 +34,7 @@ Config.LockCooldown = 60
 Config.DataStoreName = "CloudSnatchers_v1"
 Config.AutosaveSeconds = 60
 
-Config.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+Config.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Divine", "Celestial" }
 Config.RarityColors = {
 	Common = Color3.fromRGB(220, 220, 220),
 	Uncommon = Color3.fromRGB(120, 230, 120),
@@ -42,6 +43,8 @@ Config.RarityColors = {
 	Legendary = Color3.fromRGB(255, 170, 60),
 	Mythic = Color3.fromRGB(255, 80, 120),
 	Secret = Color3.fromRGB(40, 255, 220),
+	Divine = Color3.fromRGB(255, 236, 140),
+	Celestial = Color3.fromRGB(255, 120, 255),
 }
 
 -- Movement
@@ -55,10 +58,12 @@ Config.NightIncomeMultiplier = 2
 -- Worlds you unlock with coins. Their eggs are hatched there; the Puffs go to your island.
 -- angle = where the world floats around the hub (degrees).
 Config.Zones = {
-	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 22.5, theme = "Ember" },
-	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 112.5, theme = "Frost" },
-	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 202.5, theme = "Candy" },
-	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 292.5, theme = "Cosmic" },
+	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 15, theme = "Ember" },
+	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 75, theme = "Frost" },
+	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 135, theme = "Candy" },
+	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 195, theme = "Cosmic" },
+	Storm = { name = "Storm Clouds", unlockCost = 12000000000, angle = 255, theme = "Storm" },
+	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, angle = 315, theme = "Rainbow" },
 }
 
 --[[
@@ -440,6 +445,174 @@ Config.Eggs = {
 			},
 		},
 	},
+	-- Storm Clouds
+	{
+		id = "Storm",
+		name = "Storm Egg",
+		price = 30000000000,
+		tier = 9,
+		baseIncome = 3500000,
+		zone = "Storm",
+		color = Color3.fromRGB(90, 110, 170),
+		puffs = {
+			{ "Drizzle", "Drizzle Puff", Color3.fromRGB(150, 170, 200), Color3.fromRGB(90, 160, 255), { "antenna" } },
+			{
+				"Gust",
+				"Gust Puff",
+				Color3.fromRGB(200, 220, 235),
+				Color3.fromRGB(120, 255, 220),
+				{ "wings", "tail" },
+			},
+			{
+				"Thunderhorn",
+				"Thunderhorn Puff",
+				Color3.fromRGB(70, 80, 120),
+				Color3.fromRGB(255, 240, 80),
+				{ "horns", "spots" },
+			},
+			{
+				"Cyclone",
+				"Cyclone Puff",
+				Color3.fromRGB(120, 140, 190),
+				Color3.fromRGB(200, 255, 255),
+				{ "wings", "stars", "shades" },
+			},
+			{
+				"Stormking",
+				"Storm King Puff",
+				Color3.fromRGB(40, 40, 70),
+				Color3.fromRGB(255, 230, 60),
+				{ "crown", "horns", "stars", "gem" },
+			},
+		},
+	},
+	{
+		id = "Thunder",
+		name = "Thunder Egg",
+		price = 220000000000,
+		tier = 9,
+		baseIncome = 16000000,
+		zone = "Storm",
+		color = Color3.fromRGB(255, 225, 70),
+		puffs = {
+			{
+				"Spark",
+				"Spark Puff",
+				Color3.fromRGB(255, 245, 170),
+				Color3.fromRGB(255, 200, 40),
+				{ "antenna", "spots" },
+			},
+			{
+				"Voltcat",
+				"Volt Cat Puff",
+				Color3.fromRGB(255, 220, 60),
+				Color3.fromRGB(60, 60, 90),
+				{ "catEars", "tail", "stars" },
+			},
+			{
+				"Raincloud",
+				"Raincloud Puff",
+				Color3.fromRGB(110, 120, 150),
+				Color3.fromRGB(120, 200, 255),
+				{ "frost", "bow" },
+			},
+			{
+				"Tempest",
+				"Tempest Puff",
+				Color3.fromRGB(60, 50, 110),
+				Color3.fromRGB(160, 120, 255),
+				{ "wings", "horns", "gem" },
+			},
+			{
+				"Zeus",
+				"Zeus Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 220, 40),
+				{ "halo", "wings", "crown", "stars" },
+			},
+		},
+	},
+	-- Rainbow Clouds
+	{
+		id = "Prism",
+		name = "Prism Egg",
+		price = 1500000000000,
+		tier = 10,
+		baseIncome = 90000000,
+		zone = "Rainbow",
+		color = Color3.fromRGB(140, 255, 200),
+		puffs = {
+			{ "Glimmer", "Glimmer Puff", Color3.fromRGB(220, 255, 240), Color3.fromRGB(120, 255, 200), { "stars" } },
+			{
+				"Prismbun",
+				"Prism Bunny Puff",
+				Color3.fromRGB(200, 230, 255),
+				Color3.fromRGB(255, 140, 220),
+				{ "ears", "gem" },
+			},
+			{
+				"Spectra",
+				"Spectra Puff",
+				Color3.fromRGB(255, 200, 120),
+				Color3.fromRGB(120, 200, 255),
+				{ "wings", "spots", "shades" },
+			},
+			{
+				"Arcus",
+				"Arcus Puff",
+				Color3.fromRGB(255, 130, 130),
+				Color3.fromRGB(130, 255, 160),
+				{ "halo", "tail", "gem" },
+			},
+			{
+				"Rainbowlord",
+				"Rainbow Lord Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 120, 255),
+				{ "crown", "wings", "halo", "stars" },
+			},
+		},
+	},
+	{
+		id = "Rainbow",
+		name = "Rainbow Egg",
+		price = 12000000000000,
+		tier = 10,
+		baseIncome = 500000000,
+		zone = "Rainbow",
+		color = Color3.fromRGB(255, 120, 200),
+		puffs = {
+			{ "Sherbet", "Sherbet Puff", Color3.fromRGB(255, 200, 170), Color3.fromRGB(255, 120, 160), { "bow" } },
+			{
+				"Unipuff",
+				"Unipuff",
+				Color3.fromRGB(255, 240, 255),
+				Color3.fromRGB(255, 160, 230),
+				{ "antenna", "tail", "wings" },
+			},
+			{
+				"Kaleido",
+				"Kaleido Puff",
+				Color3.fromRGB(150, 120, 255),
+				Color3.fromRGB(255, 240, 120),
+				{ "catEars", "gem", "stars" },
+			},
+			{
+				"Aurorawing",
+				"Aurora Wing Puff",
+				Color3.fromRGB(120, 255, 220),
+				Color3.fromRGB(200, 120, 255),
+				{ "wings", "halo", "frost" },
+			},
+			{
+				"Omnipuff",
+				"Omni Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(120, 255, 255),
+				{ "crown", "halo", "wings", "stars", "gem" },
+			},
+		},
+	},
 }
 
 -- How likely each of an egg's 5 Puffs is, and how much better each one earns.
@@ -448,11 +621,24 @@ Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 
+-- The Golden Puff from the event in the middle (not in any egg, never saved)
+Config.Puffs.GoldenPuff = {
+	id = "GoldenPuff",
+	name = "Golden Puff",
+	rarity = "Divine",
+	income = 0,
+	size = 6,
+	color = Color3.fromRGB(255, 200, 40),
+	accent = Color3.fromRGB(255, 255, 255),
+	traits = { "crown", "wings", "halo", "stars" },
+	glow = true,
+}
+
 -- Build Config.Puffs and each egg's odds from the tables above.
 Config.Puffs = {}
 for _, egg in Config.Eggs do
 	egg.odds = {}
-	local firstRarity = math.clamp(egg.tier - 2, 1, 3) -- later eggs start at better rarities
+	local firstRarity = math.clamp(egg.tier - 2, 1, 5) -- later eggs start at better rarities
 	for position, entry in egg.puffs do
 		local id, name, color, accent, traits = entry[1], entry[2], entry[3], entry[4], entry[5]
 		local rarity = Config.RarityOrder[math.min(firstRarity + position - 1, #Config.RarityOrder)]
@@ -533,6 +719,19 @@ function Config.GetEgg(id: string)
 	end
 	return nil
 end
+
+-- The Golden Puff: lands in the middle of the map now and then. Grab it and
+-- carry it to your island while everyone tries to bonk it off you.
+Config.Golden = {
+	FirstDelay = 60, -- seconds after the server starts
+	Interval = 180, -- seconds between Golden Puffs
+	Warning = 15, -- countdown before it lands
+	Lifetime = 120, -- it floats away if nobody brings it home in time
+	GrabTime = 1.2, -- hold E this long to grab it
+	CarrySpeedFactor = 0.8,
+	-- What you win: a random Puff of one of these rarities
+	RewardOdds = { Legendary = 55, Mythic = 27, Secret = 12, Divine = 5, Celestial = 1 },
+}
 
 return Config
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Format</string><ProtectedString name="Source"><![CDATA[-- Turns big numbers into short text: 1234 -> "1.2K", 5600000 -> "5.6M".
@@ -909,8 +1108,47 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 				orbit.Parent = body
 			end
 		end
-		if rank == 6 then
+		if rank >= 8 then
+			-- Divine and Celestial: shining light and rising god rays
+			local shine = Instance.new("PointLight")
+			shine.Color = rarityColor
+			shine.Range = s * 5
+			shine.Brightness = 3
+			shine.Parent = body
+			local rays = Instance.new("ParticleEmitter")
+			rays.Name = "GodRays"
+			rays.Color = ColorSequence.new(rarityColor, Color3.new(1, 1, 1))
+			rays.LightEmission = 1
+			rays.Rate = 8
+			rays.Lifetime = NumberRange.new(1, 1.6)
+			rays.Speed = NumberRange.new(4, 7)
+			rays.EmissionDirection = Enum.NormalId.Top
+			rays.SpreadAngle = Vector2.new(25, 25)
+			rays.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.3, s * 0.35),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			rays.Squash = NumberSequence.new(-2) -- long thin streaks
+			rays.Parent = body
+		end
+		if rank == 6 or rank == 9 then
 			model:SetAttribute("Rainbow", true)
+		end
+		if rank == 8 then
+			model:SetAttribute("Shimmer", true)
+		elseif rank == 9 then
+			local stars = Instance.new("ParticleEmitter")
+			stars.Name = "Starfall"
+			stars.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), rarityColor)
+			stars.LightEmission = 1
+			stars.Rate = 14
+			stars.Lifetime = NumberRange.new(1.5, 2.5)
+			stars.Speed = NumberRange.new(1, 3)
+			stars.SpreadAngle = Vector2.new(180, 180)
+			stars.Size = NumberSequence.new(s * 0.18, 0)
+			stars.RotSpeed = NumberRange.new(-180, 180)
+			stars.Parent = body
 		elseif rank == 7 then
 			model:SetAttribute("Shimmer", true)
 			local smoke = Instance.new("ParticleEmitter")
@@ -932,7 +1170,7 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 end
 
 return PuffModel
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000F"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000007"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX00000010"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000007"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
 -- players joining, respawning and leaving.
 
 local Players = game:GetService("Players")
@@ -948,6 +1186,7 @@ local Puffs = require(Services:WaitForChild("PuffService"))
 local Steal = require(Services:WaitForChild("StealService"))
 local Bonk = require(Services:WaitForChild("BonkService"))
 local Progress = require(Services:WaitForChild("ProgressService"))
+local Golden = require(Services:WaitForChild("GoldenService"))
 
 -- We spawn characters ourselves, after the player's island is ready.
 Players.CharacterAutoLoads = false
@@ -957,7 +1196,7 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
-for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint" } do
+for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
@@ -971,6 +1210,7 @@ local ctx = {
 	Steal = Steal,
 	Bonk = Bonk,
 	Progress = Progress,
+	Golden = Golden,
 	Remotes = remotes,
 }
 
@@ -986,6 +1226,7 @@ Puffs.Init(ctx)
 Steal.Init(ctx)
 Bonk.Init(ctx)
 Progress.Init(ctx)
+Golden.Init(ctx)
 Data.StartAutosave()
 
 local function spawnCharacter(player: Player)
@@ -1039,6 +1280,7 @@ end
 
 local function onPlayerRemoving(player: Player)
 	Steal.OnPlayerRemoving(player)
+	Golden.OnPlayerRemoving(player)
 	Bonk.OnPlayerRemoving(player)
 	Progress.OnPlayerRemoving(player)
 	Puffs.UnloadPlayer(player)
@@ -1068,6 +1310,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 
 	if kind == "Hatch" and (isOwner or forEveryone) then
 		Puffs.Hatch(player, prompt:GetAttribute("EggId"))
+	elseif kind == "Grab" then
+		Golden.TryGrab(player)
 	elseif kind == "Unlock" then
 		Progress.UnlockZone(player, prompt:GetAttribute("ZoneId"))
 	elseif kind == "Lock" and isOwner then
@@ -1096,7 +1340,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000E"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000F"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
 -- and if they were carrying a Puff, they drop it and it flies home.
 
 local Debris = game:GetService("Debris")
@@ -1239,7 +1483,11 @@ local function knockBack(attacker: Player, attackerRoot: BasePart, target: Playe
 	label.Parent = gui
 	Debris:AddItem(burst, 1)
 
+	-- Stars and a ring on every screen, and a camera shake for whoever got hit
+	ctx.Remotes.Fx:FireAllClients("Hit", root.Position, Color3.fromRGB(255, 220, 60), 10)
+	ctx.Remotes.Fx:FireClient(target, "Shake", root.Position, nil, 0.5)
 	ctx.Steal.OnBonked(target)
+	ctx.Golden.OnBonked(target)
 	ctx.Notify(target, "BONK! " .. attacker.DisplayName .. " got you!", Color3.fromRGB(255, 170, 90))
 end
 
@@ -1484,7 +1732,399 @@ function DataService.SaveAll()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Shop upgrades (Speed, Bonk Power) and the Puff Index (which Puffs you've
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">GoldenService</string><ProtectedString name="Source"><![CDATA[-- The Golden Puff event. Every few minutes a Golden Puff falls into the
+-- middle of the map. Grab it (hold E), carry it to your own island, and win
+-- a random rare Puff. Everyone else can bonk you to make you drop it.
+--
+-- Workspace attributes tell every screen what is going on:
+--   GoldenState   "Waiting" | "Incoming" | "Ground" | "Carried"
+--   GoldenAt      server time of the next landing (Waiting / Incoming)
+--   GoldenCarrier display name of whoever has it (Carried)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local PuffModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PuffModel"))
+
+local GoldenService = {}
+
+local GOLD = Color3.fromRGB(255, 205, 60)
+local RED = Color3.fromRGB(255, 110, 110)
+
+local ctx
+local folder: Folder
+local current = nil -- { model, prompt, state, carrier, expiresAt, grabReadyAt }
+
+-- Screens decide what prompts to show, so "Open" tells them too.
+local function setOpen(prompt: ProximityPrompt, open: boolean)
+	prompt:SetAttribute("Open", open)
+	prompt.Enabled = open
+end
+
+local function now()
+	return Workspace:GetServerTimeNow()
+end
+
+local function hubCenter()
+	return Vector3.new(0, Config.SkyHeight + 2 + Config.Puffs.GoldenPuff.size / 2, 0)
+end
+
+local function getAlive(player: Player)
+	local character = player.Character
+	if not character then
+		return nil, nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil, nil
+	end
+	return character, humanoid, root
+end
+
+local function notifyAll(text: string, color: Color3?)
+	for _, player in Players:GetPlayers() do
+		ctx.Notify(player, text, color)
+	end
+end
+
+local function setState(state: string)
+	Workspace:SetAttribute("GoldenState", state)
+	if current then
+		current.state = state
+		current.model:SetAttribute("State", state)
+	end
+end
+
+function GoldenService.IsCarrying(player: Player)
+	return current ~= nil and current.carrier == player
+end
+
+-- Builds the Golden Puff with a pillar of light so everyone can find it.
+local function buildModel()
+	local model = PuffModel.Build("GoldenPuff")
+	model.Name = "GoldenPuff"
+	local body = model.PrimaryPart
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part:GetAttribute("Main") then
+			part.Material = Enum.Material.Foil
+		end
+	end
+
+	local bottom = Instance.new("Attachment")
+	bottom.Parent = body
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, 250, 0)
+	top.Parent = body
+	local beam = Instance.new("Beam")
+	beam.Name = "Pillar"
+	beam.Attachment0 = bottom
+	beam.Attachment1 = top
+	beam.Color = ColorSequence.new(GOLD)
+	beam.LightEmission = 1
+	beam.Transparency = NumberSequence.new(0.2, 1)
+	beam.Width0 = 4
+	beam.Width1 = 8
+	beam.FaceCamera = true
+	beam.Parent = body
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromOffset(240, 50)
+	gui.StudsOffset = Vector3.new(0, Config.Puffs.GoldenPuff.size + 1.5, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 600
+	gui.LightInfluence = 0
+	gui.Parent = body
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	label.Text = "★ GOLDEN PUFF ★"
+	label.TextColor3 = GOLD
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Grab!"
+	prompt.ObjectText = "Golden Puff"
+	prompt.HoldDuration = Config.Golden.GrabTime
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Kind", "Grab")
+	prompt:SetAttribute("Audience", "Everyone")
+	prompt.Parent = body
+	return model, prompt
+end
+
+-- Puts the Golden Puff down at a spot, or back in the middle if there's no
+-- ground under that spot.
+local function placeOnGround(position: Vector3)
+	local model = current.model
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = { model, folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -40, 0), params)
+	local size = Config.Puffs.GoldenPuff.size
+	local target = if hit then hit.Position + Vector3.new(0, size / 2 + 0.5, 0) else hubCenter()
+
+	for _, child in model.PrimaryPart:GetChildren() do
+		if child:IsA("Weld") then
+			child:Destroy()
+		end
+	end
+	model.PrimaryPart.Anchored = true
+	model:PivotTo(CFrame.new(target))
+	model.Parent = folder
+	current.carrier = nil
+	current.grabReadyAt = os.clock() + 0.8
+	current.expiresAt = math.max(current.expiresAt, now() + 25)
+	setOpen(current.prompt, true)
+	Workspace:SetAttribute("GoldenCarrier", nil)
+	setState("Ground")
+	ctx.Remotes.Fx:FireAllClients("Burst", target, GOLD, size * 1.5)
+end
+
+local function removeHighlight(player: Player)
+	local character = player.Character
+	local highlight = character and character:FindFirstChild("GoldenGlow")
+	if highlight then
+		highlight:Destroy()
+	end
+	player:SetAttribute("CarryingGolden", nil)
+end
+
+local function drop(reason: string?)
+	local carrier = current and current.carrier
+	if not carrier then
+		return
+	end
+	local _, _, root = getAlive(carrier)
+	local position = if root then root.Position else hubCenter()
+	removeHighlight(carrier)
+	placeOnGround(position)
+	ctx.Progress.ApplySpeed(carrier)
+	if carrier.Parent == Players then
+		ctx.Notify(carrier, reason or "You dropped the Golden Puff!", RED)
+	end
+	notifyAll("The Golden Puff is loose! Grab it!", GOLD)
+end
+
+function GoldenService.TryGrab(player: Player)
+	if not current or current.state ~= "Ground" or os.clock() < current.grabReadyAt then
+		return
+	end
+	local character, _, root = getAlive(player)
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	if not ctx.World.GetIsland(player) then
+		ctx.Notify(player, "You need your own island to bring it home to!", RED)
+		return
+	end
+	if ctx.Steal.IsCarrying(player) then
+		ctx.Notify(player, "Your hands are full!", RED)
+		return
+	end
+	if (current.model:GetPivot().Position - root.Position).Magnitude > 16 then
+		return
+	end
+
+	local model = current.model
+	local size = Config.Puffs.GoldenPuff.size
+	local offset = CFrame.new(0, size / 2 + 1.5, 0)
+	model:PivotTo(head.CFrame * offset)
+	local weld = Instance.new("Weld")
+	weld.Part0 = head
+	weld.Part1 = model.PrimaryPart
+	weld.C0 = offset
+	weld.Parent = model.PrimaryPart
+	model.PrimaryPart.Anchored = false
+	setOpen(current.prompt, false)
+	current.carrier = player
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "GoldenGlow"
+	highlight.FillColor = GOLD
+	highlight.FillTransparency = 0.7
+	highlight.OutlineColor = Color3.fromRGB(255, 255, 200)
+	highlight.Parent = character
+	player:SetAttribute("CarryingGolden", true)
+	Workspace:SetAttribute("GoldenCarrier", player.DisplayName)
+	setState("Carried")
+	ctx.Progress.ApplySpeed(player)
+	ctx.Remotes.Fx:FireAllClients("Burst", root.Position, GOLD, 8)
+
+	ctx.Notify(player, "You have the Golden Puff! Run to your island!", GOLD)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			ctx.Notify(other, player.DisplayName .. " grabbed the Golden Puff! Bonk them!", RED)
+		end
+	end
+end
+
+local function rollReward(): string
+	local total = 0
+	for _, weight in Config.Golden.RewardOdds do
+		total += weight
+	end
+	local pick = Random.new():NextNumber() * total
+	local rarity = "Legendary"
+	for name, weight in Config.Golden.RewardOdds do
+		pick -= weight
+		rarity = name
+		if pick <= 0 then
+			break
+		end
+	end
+	local options = {}
+	for id, info in Config.Puffs do
+		if info.rarity == rarity and info.egg then
+			table.insert(options, id)
+		end
+	end
+	return options[math.random(1, #options)]
+end
+
+local function finish()
+	if current then
+		current.model:Destroy()
+		current = nil
+	end
+	Workspace:SetAttribute("GoldenCarrier", nil)
+end
+
+local function deliver(player: Player)
+	local _, _, root = getAlive(player)
+	removeHighlight(player)
+	local position = if root then root.Position else hubCenter()
+	finish()
+	ctx.Progress.ApplySpeed(player)
+	ctx.Remotes.Fx:FireAllClients("Fireworks", position, GOLD, 30)
+
+	local id = rollReward()
+	local info = Config.Puffs[id]
+	local data = ctx.Data.Get(player)
+	if data and ctx.Puffs.FreeSlot(player) then
+		local isNew = not data.discovered[id]
+		ctx.Progress.Discover(player, id, true)
+		ctx.Puffs.AddPuff(player, id)
+		ctx.Remotes.Hatched:FireClient(player, "Golden", id, isNew)
+	else
+		-- Island full: pay out a big pile of coins instead.
+		local coins = math.max(1000, ctx.Puffs.IncomePerSecond(player) * 600)
+		ctx.Data.AddCoins(player, coins)
+		ctx.Notify(player, "Your island is full, so you got coins instead!", GOLD)
+	end
+	notifyAll(
+		player.DisplayName .. " brought the Golden Puff home and won a " .. info.rarity .. " " .. info.name .. "!",
+		Config.RarityColors[info.rarity]
+	)
+end
+
+-- Falls from the sky into the middle, with a shockwave when it lands.
+local function spawnGolden()
+	local model, prompt = buildModel()
+	setOpen(prompt, false)
+	current = {
+		model = model,
+		prompt = prompt,
+		state = "Falling",
+		carrier = nil,
+		expiresAt = now() + Config.Golden.Lifetime,
+		grabReadyAt = 0,
+	}
+	local target = hubCenter()
+	model:PivotTo(CFrame.new(target + Vector3.new(0, 120, 0)))
+	model.Parent = folder
+	local start = os.clock()
+	while os.clock() - start < 1.2 do
+		local t = (os.clock() - start) / 1.2
+		model:PivotTo(CFrame.new(target + Vector3.new(0, 120 * (1 - t * t), 0)) * CFrame.Angles(0, t * 8, 0))
+		task.wait()
+	end
+	model:PivotTo(CFrame.new(target))
+	setOpen(prompt, true)
+	setState("Ground")
+	ctx.Remotes.Fx:FireAllClients("Shockwave", target, GOLD, 60)
+	notifyAll("The Golden Puff landed in the middle! Grab it and run home!", GOLD)
+end
+
+function GoldenService.OnBonked(player: Player)
+	if GoldenService.IsCarrying(player) then
+		drop("You got bonked and dropped the Golden Puff!")
+	end
+end
+
+function GoldenService.OnPlayerRemoving(player: Player)
+	if GoldenService.IsCarrying(player) then
+		drop(nil)
+	end
+end
+
+function GoldenService.Init(context)
+	ctx = context
+	folder = Instance.new("Folder")
+	folder.Name = "Golden"
+	folder.Parent = Workspace
+
+	-- The event loop: wait, count down, land, wait for someone to win.
+	task.spawn(function()
+		local nextAt = now() + Config.Golden.FirstDelay
+		while true do
+			Workspace:SetAttribute("GoldenAt", nextAt)
+			setState("Waiting")
+			while now() < nextAt - Config.Golden.Warning do
+				task.wait(0.5)
+			end
+			setState("Incoming")
+			notifyAll("A Golden Puff is coming to the middle in " .. Config.Golden.Warning .. " seconds!", GOLD)
+			while now() < nextAt do
+				task.wait(0.2)
+			end
+			spawnGolden()
+
+			while current do
+				task.wait(0.2)
+				local carrier = current.carrier
+				if carrier then
+					local character, _, root = getAlive(carrier)
+					if carrier.Parent ~= Players or not character then
+						drop(nil)
+					else
+						local home = ctx.World.GetIsland(carrier)
+						if home and ctx.World.IsOnIsland(home, root.Position) then
+							deliver(carrier)
+						end
+					end
+				elseif current.state == "Ground" then
+					if current.model:GetPivot().Position.Y < Config.SkyHeight - 60 then
+						placeOnGround(hubCenter())
+					elseif now() > current.expiresAt then
+						notifyAll("Nobody grabbed it in time... the Golden Puff floated away!", RED)
+						ctx.Remotes.Fx:FireAllClients("Burst", current.model:GetPivot().Position, GOLD, 10)
+						finish()
+					end
+				end
+			end
+			nextAt = now() + Config.Golden.Interval
+		end
+	end)
+end
+
+return GoldenService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Shop upgrades (Speed, Bonk Power) and the Puff Index (which Puffs you've
 -- found, and the coin rewards for finding every Puff from an egg).
 --
 -- Progress is shown to the player's own screen through attributes on their
@@ -1544,6 +2184,9 @@ function ProgressService.ApplySpeed(player: Player)
 	end
 	if ctx.Steal.IsCarrying(player) then
 		speed *= Config.CarrySpeedFactor
+	end
+	if ctx.Golden.IsCarrying(player) then
+		speed *= Config.Golden.CarrySpeedFactor
 	end
 	humanoid.WalkSpeed = speed
 end
@@ -1680,7 +2323,7 @@ function ProgressService.Init(context)
 end
 
 return ProgressService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
 -- selling, and paying out coins every second.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2028,7 +2671,7 @@ function PuffService.Init(context)
 end
 
 return PuffService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
 -- when bonked, and the island lock shield. The server checks every step,
 -- so a cheating client can't steal from far away or through a shield.
 
@@ -2105,6 +2748,9 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	end
 	local head = character:FindFirstChild("Head")
 	if not head then
+		return
+	end
+	if ctx.Golden.IsCarrying(thief) then
 		return
 	end
 	if not ctx.World.GetIsland(thief) then
@@ -2252,7 +2898,7 @@ function StealService.Init(context)
 end
 
 return StealService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000D"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000E"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
 -- island per player, and wooden bridges between them. Also hands out islands.
 
 local Lighting = game:GetService("Lighting")
@@ -2400,7 +3046,7 @@ local function buildHub()
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.CFrame = cframe * CFrame.new(0, 2.5, 0)
+	spawn.CFrame = cframe * CFrame.new(0, 2.5, -Config.HubRadius + 12)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Color = Color3.fromRGB(150, 210, 255)
@@ -2408,8 +3054,53 @@ local function buildHub()
 	spawn.Transparency = 0.5
 	spawn.Parent = hub
 
-	local sign = invisiblePart(hub, cframe * CFrame.new(0, 16, 0))
-	WorldService.MakeLabel(sign, "CLOUD SNATCHERS", UDim2.fromOffset(500, 90), 400)
+	local sign = invisiblePart(hub, cframe * CFrame.new(0, 34, 0))
+	WorldService.MakeLabel(sign, "CLOUD SNATCHERS", UDim2.fromOffset(500, 90), 500)
+
+	-- The Golden Puff arena in the middle: a golden ring and glowing pillars
+	newPart(hub, {
+		Name = "ArenaRing",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 26, 26),
+		CFrame = cframe * CFrame.new(0, 2.1, 0) * UP_ROTATION,
+		Color = Color3.fromRGB(255, 205, 60),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	newPart(hub, {
+		Name = "ArenaFloor",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 23, 23),
+		CFrame = cframe * CFrame.new(0, 2.2, 0) * UP_ROTATION,
+		Color = Color3.fromRGB(255, 245, 210),
+		Material = Enum.Material.Marble,
+		CanCollide = false,
+	})
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local pillar = newPart(hub, {
+			Name = "ArenaPillar",
+			Size = Vector3.new(2, 7, 2),
+			CFrame = cframe * CFrame.new(math.cos(a) * 16, 5.5, math.sin(a) * 16),
+			Color = Color3.fromRGB(255, 240, 200),
+			Material = Enum.Material.Marble,
+		})
+		local orb = newPart(hub, {
+			Name = "ArenaOrb",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 2.4,
+			CFrame = pillar.CFrame * CFrame.new(0, 4.6, 0),
+			Color = Color3.fromRGB(255, 205, 60),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 205, 60)
+		light.Range = 14
+		light.Parent = orb
+	end
+	local arenaSign = invisiblePart(hub, cframe * CFrame.new(0, 24, 0))
+	WorldService.MakeLabel(arenaSign, "🌟 GOLDEN PUFF ARENA 🌟", UDim2.fromOffset(380, 60), 300)
 end
 
 local function buildBridge(fromPoint: Vector3, toPoint: Vector3)
@@ -2649,6 +3340,22 @@ local THEMES = {
 		particle = Color3.fromRGB(255, 230, 120),
 		gate = Color3.fromRGB(255, 100, 190),
 	},
+	Storm = {
+		ground = Color3.fromRGB(85, 95, 120),
+		groundMaterial = Enum.Material.Slate,
+		cloud = Color3.fromRGB(60, 65, 90),
+		detail = Color3.fromRGB(255, 235, 80),
+		particle = Color3.fromRGB(190, 210, 255),
+		gate = Color3.fromRGB(120, 140, 255),
+	},
+	Rainbow = {
+		ground = Color3.fromRGB(255, 250, 255),
+		groundMaterial = Enum.Material.SmoothPlastic,
+		cloud = Color3.fromRGB(255, 225, 245),
+		detail = Color3.fromRGB(255, 120, 255),
+		particle = Color3.fromRGB(255, 255, 255),
+		gate = Color3.fromRGB(255, 140, 255),
+	},
 	Cosmic = {
 		ground = Color3.fromRGB(40, 30, 70),
 		groundMaterial = Enum.Material.Slate,
@@ -2703,6 +3410,45 @@ local function decorate(model: Model, theme: string, cframe: CFrame, radius: num
 				CFrame = at(x, z, h + 2) * CFrame.Angles(0, a, 0),
 				Color = if i % 2 == 0 then colors.detail else Color3.fromRGB(120, 220, 255),
 			})
+		elseif theme == "Storm" then
+			-- Dark spires with a crackling lightning tip
+			local h = 9 + (i % 3) * 4
+			newPart(model, {
+				Name = "StormSpire",
+				Size = Vector3.new(2.5, h, 2.5),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0.1 * (i % 2), a, 0.1),
+				Color = colors.cloud,
+				Material = Enum.Material.Slate,
+			})
+			local tip = newPart(model, {
+				Name = "Lightning",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * 2,
+				CFrame = at(x, z, h + 1),
+				Color = colors.detail,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Color = ColorSequence.new(colors.detail)
+			sparks.LightEmission = 1
+			sparks.Rate = 12
+			sparks.Lifetime = NumberRange.new(0.1, 0.25)
+			sparks.Speed = NumberRange.new(10, 20)
+			sparks.SpreadAngle = Vector2.new(180, 180)
+			sparks.Size = NumberSequence.new(0.4, 0)
+			sparks.Parent = tip
+		elseif theme == "Rainbow" then
+			-- Crystal pillars in every color of the rainbow
+			local h = 6 + (i % 3) * 3
+			newPart(model, {
+				Name = "RainbowCrystal",
+				Size = Vector3.new(2.5, h, 2.5),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0.15, a, 0.15),
+				Color = Color3.fromHSV(i / 9, 0.55, 1),
+				Material = Enum.Material.Glass,
+				Transparency = 0.15,
+			})
 		elseif theme == "Cosmic" then
 			local orb = newPart(model, {
 				Name = "FloatingStar",
@@ -2717,6 +3463,25 @@ local function decorate(model: Model, theme: string, cframe: CFrame, radius: num
 			light.Color = colors.detail
 			light.Range = 12
 			light.Parent = orb
+		end
+	end
+
+	if theme == "Rainbow" then
+		-- A giant rainbow arch across the world
+		for band = 0, 5 do
+			local archRadius = radius * 0.8 - band * 2.2
+			for step = 0, 16 do
+				local a = step / 16 * math.pi
+				newPart(model, {
+					Name = "RainbowArch",
+					Size = Vector3.new(archRadius * math.pi / 15, 2.2, 2.2),
+					CFrame = at(math.cos(a) * archRadius, 10, math.sin(a) * archRadius)
+						* CFrame.Angles(0, 0, a + math.pi / 2),
+					Color = Color3.fromHSV(band / 6, 0.7, 1),
+					Material = Enum.Material.Neon,
+					CanCollide = false,
+				})
+			end
 		end
 	end
 
@@ -2751,7 +3516,7 @@ local function buildZone(zoneId: string)
 	local angle = math.rad(zone.angle)
 	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
 	local radius = 55
-	local center = outward * 290 + Vector3.new(0, Config.SkyHeight, 0)
+	local center = outward * Config.ZoneDistance + Vector3.new(0, Config.SkyHeight, 0)
 	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
 
 	local model = Instance.new("Model")
@@ -2856,8 +3621,8 @@ local moonEgg: BasePart? = nil
 local function buildMoonAltar()
 	for _, egg in Config.Eggs do
 		if egg.nightOnly then
-			local angle = math.rad(157.5) -- between two bridges
-			local position = Vector3.new(math.cos(angle) * 17, Config.SkyHeight + 2, math.sin(angle) * 17)
+			local angle = math.rad(165) -- between two bridges
+			local position = Vector3.new(math.cos(angle) * 32, Config.SkyHeight + 2, math.sin(angle) * 32)
 			moonEgg = buildPublicEgg(worldFolder, egg, CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 		end
 	end
@@ -2975,7 +3740,7 @@ function WorldService.IsOnIsland(island, position: Vector3)
 end
 
 return WorldService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000014"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000013"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000010"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000015"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000014"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000011"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
 -- people, pop-up messages, and makes Puffs bob gently.
 
 local Players = game:GetService("Players")
@@ -2996,6 +3761,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local remoteFolder = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Hatch animation when the server says you hatched something
+remoteFolder:WaitForChild("Fx").OnClientEvent:Connect(Effects.Play)
 remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew)
 	task.spawn(Effects.QueueHatch, eggId, puffId, isNew)
 end)
@@ -3055,6 +3821,9 @@ local function refreshPrompt(prompt: ProximityPrompt)
 		enabled = true
 		if prompt:GetAttribute("NightOnly") and not Workspace:GetAttribute("IsNight") then
 			enabled = false
+		end
+		if prompt:GetAttribute("Open") == false then
+			enabled = false -- e.g. the Golden Puff while someone carries it
 		end
 		local zoneId = prompt:GetAttribute("ZoneId")
 		if zoneId and player:GetAttribute("Unlocked_" .. zoneId) then
@@ -3237,8 +4006,47 @@ end)
 
 local WHITE = Color3.new(1, 1, 1)
 
+-- The Golden Puff spins and bobs while it sits on the ground
+local golden = nil -- { model, base }
+local goldenFolder = Workspace:WaitForChild("Golden", 10)
+local function trackGolden(model: Instance)
+	if not model:IsA("Model") then
+		return
+	end
+	local function refresh()
+		if model:GetAttribute("State") == "Ground" and model.Parent then
+			task.wait() -- let the server's new position arrive first
+			golden = { model = model, base = model:GetPivot() }
+		elseif golden and golden.model == model then
+			golden = nil
+		end
+	end
+	model:GetAttributeChangedSignal("State"):Connect(refresh)
+	model.AncestryChanged:Connect(function()
+		if not model.Parent and golden and golden.model == model then
+			golden = nil
+		end
+	end)
+	task.spawn(refresh)
+end
+if goldenFolder then
+	for _, child in goldenFolder:GetChildren() do
+		trackGolden(child)
+	end
+	goldenFolder.ChildAdded:Connect(trackGolden)
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
+	if golden then
+		if golden.model.Parent and golden.model:GetAttribute("State") == "Ground" then
+			golden.model:PivotTo(
+				golden.base * CFrame.new(0, 1.5 + math.sin(t * 2) * 0.8, 0) * CFrame.Angles(0, t * 1.5, 0)
+			)
+		else
+			golden = nil
+		end
+	end
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
 			local p = info.phase
@@ -3287,7 +4095,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy screen effects: the egg hatch animation and "+coins" pop-ups.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy screen effects: the egg hatch animation and "+coins" pop-ups.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3353,11 +4161,13 @@ local function viewport(parent: Instance, model: Model, distance: number)
 end
 
 local function playHatch(eggId: string, puffId: string, isNew: boolean)
-	local egg = Config.GetEgg(eggId)
+	-- "Golden" is the prize from the Golden Puff event, not a real egg
+	local egg = Config.GetEgg(eggId) or { name = "Golden Puff", color = Color3.fromRGB(255, 205, 60) }
 	local info = Config.Puffs[puffId]
 	local rarityColor = Config.RarityColors[info.rarity]
 	local rank = table.find(Config.RarityOrder, info.rarity) or 1
-	local big = rank >= 5 -- Legendary, Mythic and Secret get the big show
+	local big = rank >= 5 -- Legendary and up get the big show
+	local rainbow = rank == 6 or rank == 9
 	local rayCount = if big then 12 else 6
 
 	local dim = Instance.new("Frame")
@@ -3419,7 +4229,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.95),
 		Size = UDim2.fromScale(1.4, 0.12),
-		Text = "Hatching " .. egg.name .. "...",
+		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
 		Parent = stage,
 	})
 
@@ -3502,7 +4312,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 			Position = UDim2.fromScale(0.5, -0.02),
 			Size = UDim2.fromScale(2.4, 0.4),
 			Rotation = -6,
-			Text = string.upper(info.rarity) .. string.rep("!", rank - 4),
+			Text = string.upper(info.rarity) .. string.rep("!", math.min(rank - 4, 3)),
 			TextColor3 = rarityColor,
 			Parent = stage,
 		})
@@ -3517,7 +4327,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 			bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
 			bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
 			bit.Rotation = math.random(0, 360)
-			bit.BackgroundColor3 = if rank == 6
+			bit.BackgroundColor3 = if rainbow
 				then Color3.fromHSV(math.random(), 0.6, 1)
 				else rarityColor:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
 			bit.ZIndex = 4
@@ -3536,7 +4346,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 	connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - spinStart
 		rays.Rotation += if big then 1.2 else 0.6
-		if rank == 6 then
+		if rainbow then
 			for i, ray in rays:GetChildren() do
 				ray.BackgroundColor3 = Color3.fromHSV((t * 0.4 + i / rayCount) % 1, 0.6, 1)
 			end
@@ -3607,8 +4417,145 @@ function Effects.CoinPop(amount: number)
 	end)
 end
 
+------------------------------------------------------------------
+-- World effects sent by the server (Remotes.Fx)
+------------------------------------------------------------------
+local Debris = game:GetService("Debris")
+
+local function fxAnchor(position: Vector3)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.CFrame = CFrame.new(position)
+	part.Parent = Workspace
+	return part
+end
+
+local function burstParticles(parent: Instance, color: Color3, count: number, speed: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	emitter.LightEmission = 1
+	emitter.Rate = 0
+	emitter.Speed = NumberRange.new(speed * 0.6, speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Lifetime = NumberRange.new(0.5, 1)
+	emitter.Drag = 3
+	emitter.RotSpeed = NumberRange.new(-200, 200)
+	emitter.Size = NumberSequence.new(size, 0)
+	emitter.Parent = parent
+	emitter:Emit(count)
+	return emitter
+end
+
+-- A flat glowing ring that grows and fades
+local function ring(position: Vector3, color: Color3, radius: number, time: number)
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Cylinder
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = 0.2
+	part.Size = Vector3.new(0.4, 2, 2)
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	part.Parent = Workspace
+	TweenService:Create(part, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.2, radius * 2, radius * 2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(part, time)
+end
+
+local shakeUntil = 0
+local shakeStrength = 0
+RunService:BindToRenderStep("CloudShake", Enum.RenderPriority.Camera.Value + 1, function()
+	local left = shakeUntil - os.clock()
+	if left > 0 then
+		local camera = Workspace.CurrentCamera
+		local power = shakeStrength * math.min(left * 3, 1)
+		camera.CFrame *= CFrame.Angles(
+			(math.random() - 0.5) * power,
+			(math.random() - 0.5) * power,
+			(math.random() - 0.5) * power * 0.5
+		)
+	end
+end)
+
+local function shake(time: number, strength: number)
+	if os.clock() > shakeUntil then
+		shakeStrength = strength
+	else
+		shakeStrength = math.max(shakeStrength, strength)
+	end
+	shakeUntil = math.max(shakeUntil, os.clock() + time)
+end
+
+local function nearCamera(position: Vector3, distance: number)
+	return (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < distance
+end
+
+function Effects.Play(kind: string, position: Vector3, color: Color3?, size: number?)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local tint = color or Color3.new(1, 1, 1)
+	local amount = size or 6
+	if kind == "Shake" then
+		shake(amount, 0.06)
+	elseif kind == "Hit" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 18, 22, 1.2)
+		ring(position - Vector3.new(0, 2, 0), tint, amount, 0.35)
+		Debris:AddItem(anchor, 1.2)
+	elseif kind == "Burst" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 30, 18, 1.5)
+		ring(position, tint, amount, 0.5)
+		Debris:AddItem(anchor, 1.5)
+	elseif kind == "Shockwave" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 60, 40, 2.5)
+		ring(position - Vector3.new(0, 2, 0), tint, amount, 0.8)
+		ring(position - Vector3.new(0, 2, 0), Color3.new(1, 1, 1), amount * 0.6, 0.6)
+		Debris:AddItem(anchor, 2)
+		if nearCamera(position, 150) then
+			shake(0.6, 0.05)
+		end
+	elseif kind == "Fireworks" then
+		for i = 1, 7 do
+			task.delay(i * 0.18, function()
+				local hue = math.random()
+				local spark = Color3.fromHSV(hue, 0.7, 1)
+				local rocket = fxAnchor(position)
+				rocket.Transparency = 0
+				rocket.Shape = Enum.PartType.Ball
+				rocket.Material = Enum.Material.Neon
+				rocket.Color = spark
+				local goal = position + Vector3.new(math.random(-14, 14), math.random(20, 32), math.random(-14, 14))
+				local flight = TweenService:Create(
+					rocket,
+					TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ CFrame = CFrame.new(goal) }
+				)
+				flight:Play()
+				flight.Completed:Wait()
+				rocket.Transparency = 1
+				burstParticles(rocket, spark, 40, 28, 1.6)
+				Debris:AddItem(rocket, 1.5)
+			end)
+		end
+	end
+end
+
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins and speed at the bottom left, menu buttons
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins and speed at the bottom left, menu buttons
 -- on the left, and the Shop, Index and Eggs windows.
 
 local Players = game:GetService("Players")
@@ -3844,6 +4791,60 @@ task.spawn(function()
 			end
 		end
 		task.wait(0.25)
+	end
+end)
+
+------------------------------------------------------------------
+-- Golden Puff event status (above the clock)
+------------------------------------------------------------------
+local goldenPill = new("Frame", {
+	Name = "Golden",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -16, 1, -84),
+	Size = UDim2.fromOffset(320, 50),
+	BackgroundColor3 = Color3.fromRGB(90, 60, 10),
+	BackgroundTransparency = 0.2,
+	Parent = screen,
+}, { corner(14), new("UIStroke", { Color = Color3.fromRGB(255, 205, 60), Thickness = 3 }) })
+local goldenScale = new("UIScale", { Parent = goldenPill })
+fitScale(goldenScale)
+local goldenLabel = text({
+	Position = UDim2.fromOffset(10, 5),
+	Size = UDim2.new(1, -20, 1, -10),
+	TextColor3 = Color3.fromRGB(255, 225, 110),
+	Parent = goldenPill,
+})
+
+task.spawn(function()
+	while true do
+		local state = Workspace:GetAttribute("GoldenState")
+		local at = Workspace:GetAttribute("GoldenAt") or 0
+		local left = math.max(0, math.floor(at - Workspace:GetServerTimeNow()))
+		local time = string.format("%d:%02d", left // 60, left % 60)
+		local pulse = false
+		if state == "Waiting" then
+			goldenLabel.Text = "🌟 Golden Puff in " .. time
+		elseif state == "Incoming" then
+			goldenLabel.Text = "🌟 Golden Puff lands in " .. left .. "!"
+			pulse = true
+		elseif state == "Ground" or state == "Falling" then
+			goldenLabel.Text = "🌟 GRAB THE GOLDEN PUFF!"
+			pulse = true
+		elseif state == "Carried" then
+			local carrier = Workspace:GetAttribute("GoldenCarrier") or "Someone"
+			if player:GetAttribute("CarryingGolden") then
+				goldenLabel.Text = "🌟 RUN HOME!"
+			else
+				goldenLabel.Text = "🌟 Bonk " .. carrier .. "!"
+			end
+			pulse = true
+		end
+		goldenPill.Visible = state ~= nil
+		goldenPill.Position = UDim2.new(1, -16, 1, -(16 + 70 * goldenScale.Scale))
+		goldenPill.BackgroundColor3 = if pulse and os.clock() % 0.8 < 0.4
+			then Color3.fromRGB(170, 110, 10)
+			else Color3.fromRGB(90, 60, 10)
+		task.wait(0.2)
 	end
 end)
 
@@ -4139,7 +5140,10 @@ function refreshIndex()
 	end
 
 	local total, found = 0, 0
-	for puffId in Config.Puffs do
+	for puffId, info in Config.Puffs do
+		if not info.egg then
+			continue -- special Puffs (like the Golden Puff) aren't in the Index
+		end
 		total += 1
 		if player:GetAttribute("Found_" .. puffId) then
 			found += 1

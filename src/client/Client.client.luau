@@ -19,6 +19,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local remoteFolder = ReplicatedStorage:WaitForChild("Remotes")
 
 -- Hatch animation when the server says you hatched something
+remoteFolder:WaitForChild("Fx").OnClientEvent:Connect(Effects.Play)
 remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew)
 	task.spawn(Effects.QueueHatch, eggId, puffId, isNew)
 end)
@@ -78,6 +79,9 @@ local function refreshPrompt(prompt: ProximityPrompt)
 		enabled = true
 		if prompt:GetAttribute("NightOnly") and not Workspace:GetAttribute("IsNight") then
 			enabled = false
+		end
+		if prompt:GetAttribute("Open") == false then
+			enabled = false -- e.g. the Golden Puff while someone carries it
 		end
 		local zoneId = prompt:GetAttribute("ZoneId")
 		if zoneId and player:GetAttribute("Unlocked_" .. zoneId) then
@@ -260,8 +264,47 @@ end)
 
 local WHITE = Color3.new(1, 1, 1)
 
+-- The Golden Puff spins and bobs while it sits on the ground
+local golden = nil -- { model, base }
+local goldenFolder = Workspace:WaitForChild("Golden", 10)
+local function trackGolden(model: Instance)
+	if not model:IsA("Model") then
+		return
+	end
+	local function refresh()
+		if model:GetAttribute("State") == "Ground" and model.Parent then
+			task.wait() -- let the server's new position arrive first
+			golden = { model = model, base = model:GetPivot() }
+		elseif golden and golden.model == model then
+			golden = nil
+		end
+	end
+	model:GetAttributeChangedSignal("State"):Connect(refresh)
+	model.AncestryChanged:Connect(function()
+		if not model.Parent and golden and golden.model == model then
+			golden = nil
+		end
+	end)
+	task.spawn(refresh)
+end
+if goldenFolder then
+	for _, child in goldenFolder:GetChildren() do
+		trackGolden(child)
+	end
+	goldenFolder.ChildAdded:Connect(trackGolden)
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
+	if golden then
+		if golden.model.Parent and golden.model:GetAttribute("State") == "Ground" then
+			golden.model:PivotTo(
+				golden.base * CFrame.new(0, 1.5 + math.sin(t * 2) * 0.8, 0) * CFrame.Angles(0, t * 1.5, 0)
+			)
+		else
+			golden = nil
+		end
+	end
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
 			local p = info.phase

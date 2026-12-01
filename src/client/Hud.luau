@@ -238,6 +238,60 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------
+-- Golden Puff event status (above the clock)
+------------------------------------------------------------------
+local goldenPill = new("Frame", {
+	Name = "Golden",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -16, 1, -84),
+	Size = UDim2.fromOffset(320, 50),
+	BackgroundColor3 = Color3.fromRGB(90, 60, 10),
+	BackgroundTransparency = 0.2,
+	Parent = screen,
+}, { corner(14), new("UIStroke", { Color = Color3.fromRGB(255, 205, 60), Thickness = 3 }) })
+local goldenScale = new("UIScale", { Parent = goldenPill })
+fitScale(goldenScale)
+local goldenLabel = text({
+	Position = UDim2.fromOffset(10, 5),
+	Size = UDim2.new(1, -20, 1, -10),
+	TextColor3 = Color3.fromRGB(255, 225, 110),
+	Parent = goldenPill,
+})
+
+task.spawn(function()
+	while true do
+		local state = Workspace:GetAttribute("GoldenState")
+		local at = Workspace:GetAttribute("GoldenAt") or 0
+		local left = math.max(0, math.floor(at - Workspace:GetServerTimeNow()))
+		local time = string.format("%d:%02d", left // 60, left % 60)
+		local pulse = false
+		if state == "Waiting" then
+			goldenLabel.Text = "🌟 Golden Puff in " .. time
+		elseif state == "Incoming" then
+			goldenLabel.Text = "🌟 Golden Puff lands in " .. left .. "!"
+			pulse = true
+		elseif state == "Ground" or state == "Falling" then
+			goldenLabel.Text = "🌟 GRAB THE GOLDEN PUFF!"
+			pulse = true
+		elseif state == "Carried" then
+			local carrier = Workspace:GetAttribute("GoldenCarrier") or "Someone"
+			if player:GetAttribute("CarryingGolden") then
+				goldenLabel.Text = "🌟 RUN HOME!"
+			else
+				goldenLabel.Text = "🌟 Bonk " .. carrier .. "!"
+			end
+			pulse = true
+		end
+		goldenPill.Visible = state ~= nil
+		goldenPill.Position = UDim2.new(1, -16, 1, -(16 + 70 * goldenScale.Scale))
+		goldenPill.BackgroundColor3 = if pulse and os.clock() % 0.8 < 0.4
+			then Color3.fromRGB(170, 110, 10)
+			else Color3.fromRGB(90, 60, 10)
+		task.wait(0.2)
+	end
+end)
+
+------------------------------------------------------------------
 -- Windows
 ------------------------------------------------------------------
 local windows = {}
@@ -529,7 +583,10 @@ function refreshIndex()
 	end
 
 	local total, found = 0, 0
-	for puffId in Config.Puffs do
+	for puffId, info in Config.Puffs do
+		if not info.egg then
+			continue -- special Puffs (like the Golden Puff) aren't in the Index
+		end
 		total += 1
 		if player:GetAttribute("Found_" .. puffId) then
 			found += 1

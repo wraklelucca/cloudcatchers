@@ -4,12 +4,13 @@
 local Config = {}
 
 -- World
-Config.MaxIslands = 8
+Config.MaxIslands = 12 -- set the server's max players to this too
 Config.SlotsPerIsland = 10
 Config.SkyHeight = 150 -- how high the islands float
-Config.HubRadius = 30 -- size of the middle island
+Config.HubRadius = 48 -- size of the middle island (the Golden Puff arena)
 Config.IslandRadius = 40 -- size of each player island
-Config.IslandDistance = 150 -- distance from the middle to each island
+Config.IslandDistance = 215 -- distance from the middle to each island
+Config.ZoneDistance = 400 -- distance from the middle to each world
 
 -- Economy
 Config.StartingCoins = 50
@@ -33,7 +34,7 @@ Config.LockCooldown = 60
 Config.DataStoreName = "CloudSnatchers_v1"
 Config.AutosaveSeconds = 60
 
-Config.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+Config.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Divine", "Celestial" }
 Config.RarityColors = {
 	Common = Color3.fromRGB(220, 220, 220),
 	Uncommon = Color3.fromRGB(120, 230, 120),
@@ -42,6 +43,8 @@ Config.RarityColors = {
 	Legendary = Color3.fromRGB(255, 170, 60),
 	Mythic = Color3.fromRGB(255, 80, 120),
 	Secret = Color3.fromRGB(40, 255, 220),
+	Divine = Color3.fromRGB(255, 236, 140),
+	Celestial = Color3.fromRGB(255, 120, 255),
 }
 
 -- Movement
@@ -55,10 +58,12 @@ Config.NightIncomeMultiplier = 2
 -- Worlds you unlock with coins. Their eggs are hatched there; the Puffs go to your island.
 -- angle = where the world floats around the hub (degrees).
 Config.Zones = {
-	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 22.5, theme = "Ember" },
-	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 112.5, theme = "Frost" },
-	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 202.5, theme = "Candy" },
-	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 292.5, theme = "Cosmic" },
+	Ember = { name = "Ember Clouds", unlockCost = 25000, angle = 15, theme = "Ember" },
+	Frost = { name = "Frost Clouds", unlockCost = 600000, angle = 75, theme = "Frost" },
+	Candy = { name = "Candy Clouds", unlockCost = 15000000, angle = 135, theme = "Candy" },
+	Cosmic = { name = "Cosmic Clouds", unlockCost = 400000000, angle = 195, theme = "Cosmic" },
+	Storm = { name = "Storm Clouds", unlockCost = 12000000000, angle = 255, theme = "Storm" },
+	Rainbow = { name = "Rainbow Clouds", unlockCost = 500000000000, angle = 315, theme = "Rainbow" },
 }
 
 --[[
@@ -440,6 +445,174 @@ Config.Eggs = {
 			},
 		},
 	},
+	-- Storm Clouds
+	{
+		id = "Storm",
+		name = "Storm Egg",
+		price = 30000000000,
+		tier = 9,
+		baseIncome = 3500000,
+		zone = "Storm",
+		color = Color3.fromRGB(90, 110, 170),
+		puffs = {
+			{ "Drizzle", "Drizzle Puff", Color3.fromRGB(150, 170, 200), Color3.fromRGB(90, 160, 255), { "antenna" } },
+			{
+				"Gust",
+				"Gust Puff",
+				Color3.fromRGB(200, 220, 235),
+				Color3.fromRGB(120, 255, 220),
+				{ "wings", "tail" },
+			},
+			{
+				"Thunderhorn",
+				"Thunderhorn Puff",
+				Color3.fromRGB(70, 80, 120),
+				Color3.fromRGB(255, 240, 80),
+				{ "horns", "spots" },
+			},
+			{
+				"Cyclone",
+				"Cyclone Puff",
+				Color3.fromRGB(120, 140, 190),
+				Color3.fromRGB(200, 255, 255),
+				{ "wings", "stars", "shades" },
+			},
+			{
+				"Stormking",
+				"Storm King Puff",
+				Color3.fromRGB(40, 40, 70),
+				Color3.fromRGB(255, 230, 60),
+				{ "crown", "horns", "stars", "gem" },
+			},
+		},
+	},
+	{
+		id = "Thunder",
+		name = "Thunder Egg",
+		price = 220000000000,
+		tier = 9,
+		baseIncome = 16000000,
+		zone = "Storm",
+		color = Color3.fromRGB(255, 225, 70),
+		puffs = {
+			{
+				"Spark",
+				"Spark Puff",
+				Color3.fromRGB(255, 245, 170),
+				Color3.fromRGB(255, 200, 40),
+				{ "antenna", "spots" },
+			},
+			{
+				"Voltcat",
+				"Volt Cat Puff",
+				Color3.fromRGB(255, 220, 60),
+				Color3.fromRGB(60, 60, 90),
+				{ "catEars", "tail", "stars" },
+			},
+			{
+				"Raincloud",
+				"Raincloud Puff",
+				Color3.fromRGB(110, 120, 150),
+				Color3.fromRGB(120, 200, 255),
+				{ "frost", "bow" },
+			},
+			{
+				"Tempest",
+				"Tempest Puff",
+				Color3.fromRGB(60, 50, 110),
+				Color3.fromRGB(160, 120, 255),
+				{ "wings", "horns", "gem" },
+			},
+			{
+				"Zeus",
+				"Zeus Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 220, 40),
+				{ "halo", "wings", "crown", "stars" },
+			},
+		},
+	},
+	-- Rainbow Clouds
+	{
+		id = "Prism",
+		name = "Prism Egg",
+		price = 1500000000000,
+		tier = 10,
+		baseIncome = 90000000,
+		zone = "Rainbow",
+		color = Color3.fromRGB(140, 255, 200),
+		puffs = {
+			{ "Glimmer", "Glimmer Puff", Color3.fromRGB(220, 255, 240), Color3.fromRGB(120, 255, 200), { "stars" } },
+			{
+				"Prismbun",
+				"Prism Bunny Puff",
+				Color3.fromRGB(200, 230, 255),
+				Color3.fromRGB(255, 140, 220),
+				{ "ears", "gem" },
+			},
+			{
+				"Spectra",
+				"Spectra Puff",
+				Color3.fromRGB(255, 200, 120),
+				Color3.fromRGB(120, 200, 255),
+				{ "wings", "spots", "shades" },
+			},
+			{
+				"Arcus",
+				"Arcus Puff",
+				Color3.fromRGB(255, 130, 130),
+				Color3.fromRGB(130, 255, 160),
+				{ "halo", "tail", "gem" },
+			},
+			{
+				"Rainbowlord",
+				"Rainbow Lord Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 120, 255),
+				{ "crown", "wings", "halo", "stars" },
+			},
+		},
+	},
+	{
+		id = "Rainbow",
+		name = "Rainbow Egg",
+		price = 12000000000000,
+		tier = 10,
+		baseIncome = 500000000,
+		zone = "Rainbow",
+		color = Color3.fromRGB(255, 120, 200),
+		puffs = {
+			{ "Sherbet", "Sherbet Puff", Color3.fromRGB(255, 200, 170), Color3.fromRGB(255, 120, 160), { "bow" } },
+			{
+				"Unipuff",
+				"Unipuff",
+				Color3.fromRGB(255, 240, 255),
+				Color3.fromRGB(255, 160, 230),
+				{ "antenna", "tail", "wings" },
+			},
+			{
+				"Kaleido",
+				"Kaleido Puff",
+				Color3.fromRGB(150, 120, 255),
+				Color3.fromRGB(255, 240, 120),
+				{ "catEars", "gem", "stars" },
+			},
+			{
+				"Aurorawing",
+				"Aurora Wing Puff",
+				Color3.fromRGB(120, 255, 220),
+				Color3.fromRGB(200, 120, 255),
+				{ "wings", "halo", "frost" },
+			},
+			{
+				"Omnipuff",
+				"Omni Puff",
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(120, 255, 255),
+				{ "crown", "halo", "wings", "stars", "gem" },
+			},
+		},
+	},
 }
 
 -- How likely each of an egg's 5 Puffs is, and how much better each one earns.
@@ -448,11 +621,24 @@ Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 
+-- The Golden Puff from the event in the middle (not in any egg, never saved)
+Config.Puffs.GoldenPuff = {
+	id = "GoldenPuff",
+	name = "Golden Puff",
+	rarity = "Divine",
+	income = 0,
+	size = 6,
+	color = Color3.fromRGB(255, 200, 40),
+	accent = Color3.fromRGB(255, 255, 255),
+	traits = { "crown", "wings", "halo", "stars" },
+	glow = true,
+}
+
 -- Build Config.Puffs and each egg's odds from the tables above.
 Config.Puffs = {}
 for _, egg in Config.Eggs do
 	egg.odds = {}
-	local firstRarity = math.clamp(egg.tier - 2, 1, 3) -- later eggs start at better rarities
+	local firstRarity = math.clamp(egg.tier - 2, 1, 5) -- later eggs start at better rarities
 	for position, entry in egg.puffs do
 		local id, name, color, accent, traits = entry[1], entry[2], entry[3], entry[4], entry[5]
 		local rarity = Config.RarityOrder[math.min(firstRarity + position - 1, #Config.RarityOrder)]
@@ -533,5 +719,18 @@ function Config.GetEgg(id: string)
 	end
 	return nil
 end
+
+-- The Golden Puff: lands in the middle of the map now and then. Grab it and
+-- carry it to your island while everyone tries to bonk it off you.
+Config.Golden = {
+	FirstDelay = 60, -- seconds after the server starts
+	Interval = 180, -- seconds between Golden Puffs
+	Warning = 15, -- countdown before it lands
+	Lifetime = 120, -- it floats away if nobody brings it home in time
+	GrabTime = 1.2, -- hold E this long to grab it
+	CarrySpeedFactor = 0.8,
+	-- What you win: a random Puff of one of these rarities
+	RewardOdds = { Legendary = 55, Mythic = 27, Secret = 12, Divine = 5, Celestial = 1 },
+}
 
 return Config

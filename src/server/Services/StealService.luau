@@ -77,6 +77,9 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	if not head then
 		return
 	end
+	if ctx.Golden.IsCarrying(thief) then
+		return
+	end
 	if not ctx.World.GetIsland(thief) then
 		ctx.Notify(thief, "You need your own island to bring Puffs home to!", RED)
 		return

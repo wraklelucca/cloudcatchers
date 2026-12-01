@@ -4,7 +4,7 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 
 ## How to play
 
-- Every player gets their own sky island with 10 pads for Puffs.
+- Up to 12 players, each with their own sky island with 10 pads for Puffs.
 - Puffs earn coins every second. Rarer Puffs earn more.
 - Hatch eggs on your island to get new Puffs: Cloud Egg (50), Sky Egg (750), Star Egg (8000).
 - Walk across the bridges to other islands, hold **E** on a Puff to snatch it, and run home. You're slower while carrying it.
@@ -15,9 +15,10 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 - **Puff Index** button: see which Puffs you've found from each egg. Find them all to claim a coin reward.
 - **Eggs** button: see the odds for every egg.
 - **Day and night**: every 4 minutes night falls for 2 minutes. At night Puffs earn **2x coins** and the **Moon Egg** in the middle hub wakes up.
-- **Worlds**: Ember Clouds (25K), Frost Clouds (600K), Candy Clouds (15M) and Cosmic Clouds (400M). Unlock a gate to hatch that world's two eggs.
+- **Worlds**: Ember Clouds (25K), Frost Clouds (600K), Candy Clouds (15M), Cosmic Clouds (400M), Storm Clouds (12B) and Rainbow Clouds (500B). Unlock a gate to hatch that world's two eggs.
+- **Golden Puff**: every 3 minutes a Golden Puff falls into the arena in the middle. Hold **E** to grab it and carry it to your island to win a random Legendary, Mythic, Secret, Divine or Celestial Puff. Everyone else will try to bonk it off you, and when they do it drops right there for anyone to grab.
 
-There are **60 Puffs** in 12 eggs across 5 places (your island, the night-only Moon Egg, and 4 worlds: Ember, Frost, Candy and Cosmic Clouds). Every Puff has its own look: ears, horns, wings, crowns, halos, flames and more. The full list is in `src/shared/Config.luau`.
+There are **80 Puffs** in 16 eggs across 7 places (your island, the night-only Moon Egg, and 6 worlds: Ember, Frost, Candy, Cosmic, Storm and Rainbow Clouds). Every Puff has its own look: ears, horns, wings, crowns, halos, flames and more. The full list is in `src/shared/Config.luau`.
 
 Hold **Shift** to run (phones get a Run button).
 
@@ -25,13 +26,14 @@ Hold **Shift** to run (phones get a Run button).
 
 1. Download `CloudSnatchers.rbxlx` from this repository.
 2. Double-click it, or in Roblox Studio use **File > Open from File**.
-3. Press **Play** to test. To test stealing, use **Test > Clients and Servers** with 2 players.
+3. In **Game Settings > Places**, set max players to 12 (one per island).
+4. Press **Play** to test. To test stealing, use **Test > Clients and Servers** with 2 players.
 
 The whole world is built by scripts when the game starts, so the place looks empty in edit mode. That's normal.
 
 The Puffs' cloud body is a 3D model made in Blender. It lives in **ReplicatedStorage > PuffMeshes > Body** inside the saved place. If it's missing (for example in a fresh `CloudSnatchers.rbxlx`), Puffs use the older body made of balls.
 
-**Rarity:** Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret. Epic and up glow, Legendary and up have sparkles circling them and a big hatch show, Mythic shifts through rainbow colors, Secret shimmers in purple smoke.
+**Rarity:** Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret, Divine, Celestial. Epic and up glow, Legendary and up have sparkles circling them and a big hatch show, Mythic shifts through rainbow colors, Secret shimmers in purple smoke, Divine shines with rising light, Celestial is rainbow with falling stars.
 
 ### Saving progress
 
@@ -61,6 +63,7 @@ If you use [Rojo](https://rojo.space), `default.project.json` maps the same fold
 | `src/server/Services/BonkService.luau` | The Bonk Bat |
 | `src/server/Services/DataService.luau` | Saving and loading |
 | `src/server/Services/ProgressService.luau` | Shop upgrades and the Puff Index |
+| `src/server/Services/GoldenService.luau` | The Golden Puff event in the middle |
 | `src/client/Hud.luau` | Coins and speed display, Shop, Index and Eggs windows |
 | `src/client/Client.client.luau` | Pop-up messages, which prompts you see, Puff bobbing |
 

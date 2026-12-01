@@ -346,8 +346,47 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 				orbit.Parent = body
 			end
 		end
-		if rank == 6 then
+		if rank >= 8 then
+			-- Divine and Celestial: shining light and rising god rays
+			local shine = Instance.new("PointLight")
+			shine.Color = rarityColor
+			shine.Range = s * 5
+			shine.Brightness = 3
+			shine.Parent = body
+			local rays = Instance.new("ParticleEmitter")
+			rays.Name = "GodRays"
+			rays.Color = ColorSequence.new(rarityColor, Color3.new(1, 1, 1))
+			rays.LightEmission = 1
+			rays.Rate = 8
+			rays.Lifetime = NumberRange.new(1, 1.6)
+			rays.Speed = NumberRange.new(4, 7)
+			rays.EmissionDirection = Enum.NormalId.Top
+			rays.SpreadAngle = Vector2.new(25, 25)
+			rays.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.3, s * 0.35),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			rays.Squash = NumberSequence.new(-2) -- long thin streaks
+			rays.Parent = body
+		end
+		if rank == 6 or rank == 9 then
 			model:SetAttribute("Rainbow", true)
+		end
+		if rank == 8 then
+			model:SetAttribute("Shimmer", true)
+		elseif rank == 9 then
+			local stars = Instance.new("ParticleEmitter")
+			stars.Name = "Starfall"
+			stars.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), rarityColor)
+			stars.LightEmission = 1
+			stars.Rate = 14
+			stars.Lifetime = NumberRange.new(1.5, 2.5)
+			stars.Speed = NumberRange.new(1, 3)
+			stars.SpreadAngle = Vector2.new(180, 180)
+			stars.Size = NumberSequence.new(s * 0.18, 0)
+			stars.RotSpeed = NumberRange.new(-180, 180)
+			stars.Parent = body
 		elseif rank == 7 then
 			model:SetAttribute("Shimmer", true)
 			local smoke = Instance.new("ParticleEmitter")

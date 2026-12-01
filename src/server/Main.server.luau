@@ -14,6 +14,7 @@ local Puffs = require(Services:WaitForChild("PuffService"))
 local Steal = require(Services:WaitForChild("StealService"))
 local Bonk = require(Services:WaitForChild("BonkService"))
 local Progress = require(Services:WaitForChild("ProgressService"))
+local Golden = require(Services:WaitForChild("GoldenService"))
 
 -- We spawn characters ourselves, after the player's island is ready.
 Players.CharacterAutoLoads = false
@@ -23,7 +24,7 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
-for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint" } do
+for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint", "Fx" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
@@ -37,6 +38,7 @@ local ctx = {
 	Steal = Steal,
 	Bonk = Bonk,
 	Progress = Progress,
+	Golden = Golden,
 	Remotes = remotes,
 }
 
@@ -52,6 +54,7 @@ Puffs.Init(ctx)
 Steal.Init(ctx)
 Bonk.Init(ctx)
 Progress.Init(ctx)
+Golden.Init(ctx)
 Data.StartAutosave()
 
 local function spawnCharacter(player: Player)
@@ -105,6 +108,7 @@ end
 
 local function onPlayerRemoving(player: Player)
 	Steal.OnPlayerRemoving(player)
+	Golden.OnPlayerRemoving(player)
 	Bonk.OnPlayerRemoving(player)
 	Progress.OnPlayerRemoving(player)
 	Puffs.UnloadPlayer(player)
@@ -134,6 +138,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 
 	if kind == "Hatch" and (isOwner or forEveryone) then
 		Puffs.Hatch(player, prompt:GetAttribute("EggId"))
+	elseif kind == "Grab" then
+		Golden.TryGrab(player)
 	elseif kind == "Unlock" then
 		Progress.UnlockZone(player, prompt:GetAttribute("ZoneId"))
 	elseif kind == "Lock" and isOwner then

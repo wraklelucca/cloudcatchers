@@ -64,11 +64,13 @@ local function viewport(parent: Instance, model: Model, distance: number)
 end
 
 local function playHatch(eggId: string, puffId: string, isNew: boolean)
-	local egg = Config.GetEgg(eggId)
+	-- "Golden" is the prize from the Golden Puff event, not a real egg
+	local egg = Config.GetEgg(eggId) or { name = "Golden Puff", color = Color3.fromRGB(255, 205, 60) }
 	local info = Config.Puffs[puffId]
 	local rarityColor = Config.RarityColors[info.rarity]
 	local rank = table.find(Config.RarityOrder, info.rarity) or 1
-	local big = rank >= 5 -- Legendary, Mythic and Secret get the big show
+	local big = rank >= 5 -- Legendary and up get the big show
+	local rainbow = rank == 6 or rank == 9
 	local rayCount = if big then 12 else 6
 
 	local dim = Instance.new("Frame")
@@ -130,7 +132,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.95),
 		Size = UDim2.fromScale(1.4, 0.12),
-		Text = "Hatching " .. egg.name .. "...",
+		Text = if eggId == "Golden" then "Opening the Golden Puff..." else "Hatching " .. egg.name .. "...",
 		Parent = stage,
 	})
 
@@ -213,7 +215,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 			Position = UDim2.fromScale(0.5, -0.02),
 			Size = UDim2.fromScale(2.4, 0.4),
 			Rotation = -6,
-			Text = string.upper(info.rarity) .. string.rep("!", rank - 4),
+			Text = string.upper(info.rarity) .. string.rep("!", math.min(rank - 4, 3)),
 			TextColor3 = rarityColor,
 			Parent = stage,
 		})
@@ -228,7 +230,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 			bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
 			bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
 			bit.Rotation = math.random(0, 360)
-			bit.BackgroundColor3 = if rank == 6
+			bit.BackgroundColor3 = if rainbow
 				then Color3.fromHSV(math.random(), 0.6, 1)
 				else rarityColor:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
 			bit.ZIndex = 4
@@ -247,7 +249,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 	connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - spinStart
 		rays.Rotation += if big then 1.2 else 0.6
-		if rank == 6 then
+		if rainbow then
 			for i, ray in rays:GetChildren() do
 				ray.BackgroundColor3 = Color3.fromHSV((t * 0.4 + i / rayCount) % 1, 0.6, 1)
 			end
@@ -316,6 +318,143 @@ function Effects.CoinPop(amount: number)
 	task.delay(0.9, function()
 		pop:Destroy()
 	end)
+end
+
+------------------------------------------------------------------
+-- World effects sent by the server (Remotes.Fx)
+------------------------------------------------------------------
+local Debris = game:GetService("Debris")
+
+local function fxAnchor(position: Vector3)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.CFrame = CFrame.new(position)
+	part.Parent = Workspace
+	return part
+end
+
+local function burstParticles(parent: Instance, color: Color3, count: number, speed: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	emitter.LightEmission = 1
+	emitter.Rate = 0
+	emitter.Speed = NumberRange.new(speed * 0.6, speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Lifetime = NumberRange.new(0.5, 1)
+	emitter.Drag = 3
+	emitter.RotSpeed = NumberRange.new(-200, 200)
+	emitter.Size = NumberSequence.new(size, 0)
+	emitter.Parent = parent
+	emitter:Emit(count)
+	return emitter
+end
+
+-- A flat glowing ring that grows and fades
+local function ring(position: Vector3, color: Color3, radius: number, time: number)
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Cylinder
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = 0.2
+	part.Size = Vector3.new(0.4, 2, 2)
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	part.Parent = Workspace
+	TweenService:Create(part, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.2, radius * 2, radius * 2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(part, time)
+end
+
+local shakeUntil = 0
+local shakeStrength = 0
+RunService:BindToRenderStep("CloudShake", Enum.RenderPriority.Camera.Value + 1, function()
+	local left = shakeUntil - os.clock()
+	if left > 0 then
+		local camera = Workspace.CurrentCamera
+		local power = shakeStrength * math.min(left * 3, 1)
+		camera.CFrame *= CFrame.Angles(
+			(math.random() - 0.5) * power,
+			(math.random() - 0.5) * power,
+			(math.random() - 0.5) * power * 0.5
+		)
+	end
+end)
+
+local function shake(time: number, strength: number)
+	if os.clock() > shakeUntil then
+		shakeStrength = strength
+	else
+		shakeStrength = math.max(shakeStrength, strength)
+	end
+	shakeUntil = math.max(shakeUntil, os.clock() + time)
+end
+
+local function nearCamera(position: Vector3, distance: number)
+	return (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < distance
+end
+
+function Effects.Play(kind: string, position: Vector3, color: Color3?, size: number?)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local tint = color or Color3.new(1, 1, 1)
+	local amount = size or 6
+	if kind == "Shake" then
+		shake(amount, 0.06)
+	elseif kind == "Hit" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 18, 22, 1.2)
+		ring(position - Vector3.new(0, 2, 0), tint, amount, 0.35)
+		Debris:AddItem(anchor, 1.2)
+	elseif kind == "Burst" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 30, 18, 1.5)
+		ring(position, tint, amount, 0.5)
+		Debris:AddItem(anchor, 1.5)
+	elseif kind == "Shockwave" then
+		local anchor = fxAnchor(position)
+		burstParticles(anchor, tint, 60, 40, 2.5)
+		ring(position - Vector3.new(0, 2, 0), tint, amount, 0.8)
+		ring(position - Vector3.new(0, 2, 0), Color3.new(1, 1, 1), amount * 0.6, 0.6)
+		Debris:AddItem(anchor, 2)
+		if nearCamera(position, 150) then
+			shake(0.6, 0.05)
+		end
+	elseif kind == "Fireworks" then
+		for i = 1, 7 do
+			task.delay(i * 0.18, function()
+				local hue = math.random()
+				local spark = Color3.fromHSV(hue, 0.7, 1)
+				local rocket = fxAnchor(position)
+				rocket.Transparency = 0
+				rocket.Shape = Enum.PartType.Ball
+				rocket.Material = Enum.Material.Neon
+				rocket.Color = spark
+				local goal = position + Vector3.new(math.random(-14, 14), math.random(20, 32), math.random(-14, 14))
+				local flight = TweenService:Create(
+					rocket,
+					TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ CFrame = CFrame.new(goal) }
+				)
+				flight:Play()
+				flight.Completed:Wait()
+				rocket.Transparency = 1
+				burstParticles(rocket, spark, 40, 28, 1.6)
+				Debris:AddItem(rocket, 1.5)
+			end)
+		end
+	end
 end
 
 return Effects
