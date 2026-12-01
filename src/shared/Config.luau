@@ -621,19 +621,6 @@ Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 
--- The Golden Puff from the event in the middle (not in any egg, never saved)
-Config.Puffs.GoldenPuff = {
-	id = "GoldenPuff",
-	name = "Golden Puff",
-	rarity = "Divine",
-	income = 0,
-	size = 6,
-	color = Color3.fromRGB(255, 200, 40),
-	accent = Color3.fromRGB(255, 255, 255),
-	traits = { "crown", "wings", "halo", "stars" },
-	glow = true,
-}
-
 -- Build Config.Puffs and each egg's odds from the tables above.
 Config.Puffs = {}
 for _, egg in Config.Eggs do
@@ -659,6 +646,19 @@ for _, egg in Config.Eggs do
 end
 
 -- Coins for finding every Puff from an egg (shown in the Index).
+-- The Golden Puff from the event in the middle (not in any egg, never saved)
+Config.Puffs.GoldenPuff = {
+	id = "GoldenPuff",
+	name = "Golden Puff",
+	rarity = "Divine",
+	income = 0,
+	size = 6,
+	color = Color3.fromRGB(255, 200, 40),
+	accent = Color3.fromRGB(255, 255, 255),
+	traits = { "crown", "wings", "halo", "stars" },
+	glow = true,
+}
+
 Config.IndexRewards = {}
 for _, egg in Config.Eggs do
 	Config.IndexRewards[egg.id] = egg.price * 15
