@@ -11,6 +11,9 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 - Everyone has a **Bonk Bat**. Bonk a thief and they drop the Puff, which flies back home. Bonk them off the edge for extra fun.
 - Press the **Lock** button on your island for a 30 second shield that stops snatching (60 second recharge).
 - Hold **F** on your own Puff to sell it for coins.
+- **Shop** button: buy Speed and Bonk Power upgrades.
+- **Puff Index** button: see which Puffs you've found from each egg. Find them all to claim a coin reward.
+- **Eggs** button: see the odds for every egg.
 
 | Puff | Rarity | Coins per second |
 | --- | --- | --- |
@@ -56,6 +59,8 @@ If you use [Rojo](https://rojo.space), `default.project.json` maps the same fold
 | `src/server/Services/StealService.luau` | Snatching, carrying, the island shield |
 | `src/server/Services/BonkService.luau` | The Bonk Bat |
 | `src/server/Services/DataService.luau` | Saving and loading |
+| `src/server/Services/ProgressService.luau` | Shop upgrades and the Puff Index |
+| `src/client/Hud.luau` | Coins and speed display, Shop, Index and Eggs windows |
 | `src/client/Client.client.luau` | Pop-up messages, which prompts you see, Puff bobbing |
 
 The server checks every action (snatching, hatching, selling, bonking), so cheaters can't steal from far away or spawn coins.

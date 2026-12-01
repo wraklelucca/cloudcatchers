@@ -45,10 +45,7 @@ local function endCarry(thief: Player)
 	if record.model then
 		record.model:Destroy()
 	end
-	local _, humanoid = getAlive(thief)
-	if humanoid then
-		humanoid.WalkSpeed = Config.NormalWalkSpeed
-	end
+	ctx.Progress.ApplySpeed(thief)
 	return record
 end
 
@@ -72,7 +69,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	if thief == owner or carrying[thief] or type(slot) ~= "number" then
 		return
 	end
-	local character, humanoid, root = getAlive(thief)
+	local character, _, root = getAlive(thief)
 	if not character then
 		return
 	end
@@ -124,7 +121,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	model.PrimaryPart.Anchored = false
 
 	carrying[thief] = { owner = owner, slot = slot, id = id, model = model }
-	humanoid.WalkSpeed = Config.CarryWalkSpeed
+	ctx.Progress.ApplySpeed(thief)
 
 	ctx.Notify(thief, "You snatched a " .. info.name .. "! Run back to your island!", GOLD)
 	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. info.name .. "! Bonk them!", RED)

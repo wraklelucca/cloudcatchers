@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 
 local PuffService = {}
 
@@ -110,7 +111,7 @@ function PuffService.CreateModel(id: string)
 	gui.LightInfluence = 0
 	gui.Parent = body
 	addLabel(gui, info.name, Config.RarityColors[info.rarity], 0)
-	addLabel(gui, "+" .. info.income .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
+	addLabel(gui, "+" .. Format.Short(info.income) .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
 
 	local snatch = Instance.new("ProximityPrompt")
 	snatch.ActionText = "Snatch!"
@@ -125,7 +126,7 @@ function PuffService.CreateModel(id: string)
 	snatch.Parent = body
 
 	local sell = Instance.new("ProximityPrompt")
-	sell.ActionText = "Sell (+" .. info.income * Config.SellMultiplier .. ")"
+	sell.ActionText = "Sell (+" .. Format.Short(info.income * Config.SellMultiplier) .. ")"
 	sell.ObjectText = info.name
 	sell.HoldDuration = 1
 	sell.KeyboardKeyCode = Enum.KeyCode.F
@@ -219,6 +220,7 @@ function PuffService.AddPuff(player: Player, id: string)
 	end
 	table.insert(data.puffs, { slot = slot, id = id })
 	PuffService.Place(player, slot, id)
+	ctx.Progress.Discover(player, id)
 	return slot
 end
 
@@ -301,7 +303,7 @@ function PuffService.Hatch(player: Player, eggId: string)
 	if data.coins < egg.price then
 		ctx.Notify(
 			player,
-			"You need " .. (egg.price - data.coins) .. " more coins for a " .. egg.name .. ".",
+			"You need " .. Format.Short(egg.price - data.coins) .. " more coins for a " .. egg.name .. ".",
 			Color3.fromRGB(255, 120, 120)
 		)
 		return
@@ -330,7 +332,11 @@ function PuffService.Sell(player: Player, slot: number)
 	local price = info.income * Config.SellMultiplier
 	PuffService.RemoveEntry(player, slot)
 	ctx.Data.AddCoins(player, price)
-	ctx.Notify(player, "Sold " .. info.name .. " for " .. price .. " coins.", Color3.fromRGB(255, 230, 120))
+	ctx.Notify(
+		player,
+		"Sold " .. info.name .. " for " .. Format.Short(price) .. " coins.",
+		Color3.fromRGB(255, 230, 120)
+	)
 end
 
 function PuffService.IncomePerSecond(player: Player)
@@ -355,12 +361,13 @@ function PuffService.Init(context)
 			task.wait(1)
 			for player in placed do
 				local income = PuffService.IncomePerSecond(player)
+				player:SetAttribute("Income", income)
 				if income > 0 then
 					ctx.Data.AddCoins(player, income)
 				end
 				local island = ctx.World.GetIsland(player)
 				if island then
-					island.sign.Text = player.DisplayName .. "'s Island  +" .. income .. "/s"
+					island.sign.Text = player.DisplayName .. "'s Island  +" .. Format.Short(income) .. "/s"
 				end
 			end
 		end

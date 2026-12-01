@@ -81,7 +81,7 @@ local function knockBack(attacker: Player, attackerRoot: BasePart, target: Playe
 	humanoid.PlatformStand = true
 	local push = Instance.new("BodyVelocity")
 	push.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-	push.Velocity = direction * Config.BonkPush + Vector3.new(0, 35, 0)
+	push.Velocity = direction * ctx.Progress.BonkPush(attacker) + Vector3.new(0, 35, 0)
 	push.Parent = root
 	Debris:AddItem(push, 0.2)
 

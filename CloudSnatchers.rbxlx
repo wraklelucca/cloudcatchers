@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX00000003"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000004"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000002"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers game settings.
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="Workspace" referent="RBX00000004"><Properties><string name="Name">Workspace</string></Properties></Item><Item class="ReplicatedStorage" referent="RBX00000005"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX00000003"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers game settings.
 -- Change the numbers here to tune the game. No other file needs to change.
 
 local Config = {}
@@ -18,7 +18,7 @@ Config.SellMultiplier = 20 -- a Puff sells for (income per second x this)
 
 -- Movement
 Config.NormalWalkSpeed = 16
-Config.CarryWalkSpeed = 11 -- thieves are slower while carrying a Puff
+Config.CarrySpeedFactor = 0.7 -- thieves walk at 70% speed while carrying a Puff
 
 -- Bonk Bat
 Config.BonkRange = 10
@@ -118,6 +118,60 @@ Config.Eggs = {
 	},
 }
 
+-- Upgrades sold in the Shop. Each level costs baseCost x growth^level.
+Config.Upgrades = {
+	{
+		id = "Speed",
+		name = "Speed",
+		description = "Walk faster, and escape faster with snatched Puffs.",
+		maxLevel = 15,
+		baseCost = 100,
+		growth = 2.1,
+		perLevel = 2, -- extra walk speed per level
+	},
+	{
+		id = "Bonk",
+		name = "Bonk Power",
+		description = "Your Bonk Bat knocks people farther.",
+		maxLevel = 10,
+		baseCost = 250,
+		growth = 2.3,
+		perLevel = 15, -- extra push per level
+	},
+}
+
+-- Coins you get for finding every Puff from an egg (shown in the Index).
+Config.IndexRewards = {
+	Cloud = 500,
+	Sky = 15000,
+	Star = 250000,
+}
+
+function Config.GetUpgrade(id: string)
+	for _, upgrade in Config.Upgrades do
+		if upgrade.id == id then
+			return upgrade
+		end
+	end
+	return nil
+end
+
+function Config.UpgradeCost(upgrade, level: number): number
+	return math.floor(upgrade.baseCost * upgrade.growth ^ level)
+end
+
+-- Puffs an egg can give, sorted from most to least likely.
+function Config.EggPuffs(egg)
+	local list = {}
+	for id in egg.odds do
+		table.insert(list, id)
+	end
+	table.sort(list, function(a, b)
+		return egg.odds[a] > egg.odds[b]
+	end)
+	return list
+end
+
 function Config.GetEgg(id: string)
 	for _, egg in Config.Eggs do
 		if egg.id == id then
@@ -128,7 +182,33 @@ function Config.GetEgg(id: string)
 end
 
 return Config
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000C"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000005"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">Format</string><ProtectedString name="Source"><![CDATA[-- Turns big numbers into short text: 1234 -> "1.2K", 5600000 -> "5.6M".
+
+local Format = {}
+
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+function Format.Short(value: number): string
+	local negative = value < 0
+	value = math.abs(value)
+	local index = 1
+	while value >= 1000 and index < #SUFFIXES do
+		value /= 1000
+		index += 1
+	end
+	local text
+	if index == 1 then
+		text = tostring(math.floor(value))
+	elseif value >= 100 then
+		text = string.format("%d", math.floor(value))
+	else
+		text = string.format("%.1f", math.floor(value * 10) / 10):gsub("%.0$", "")
+	end
+	return (if negative then "-" else "") .. text .. SUFFIXES[index]
+end
+
+return Format
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX0000000E"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX00000006"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Cloud Snatchers server start-up. Starts every service and handles
 -- players joining, respawning and leaving.
 
 local Players = game:GetService("Players")
@@ -143,6 +223,7 @@ local World = require(Services:WaitForChild("WorldService"))
 local Puffs = require(Services:WaitForChild("PuffService"))
 local Steal = require(Services:WaitForChild("StealService"))
 local Bonk = require(Services:WaitForChild("BonkService"))
+local Progress = require(Services:WaitForChild("ProgressService"))
 
 -- We spawn characters ourselves, after the player's island is ready.
 Players.CharacterAutoLoads = false
@@ -152,6 +233,11 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
+for _, name in { "BuyUpgrade", "ClaimIndex" } do
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = remotes
+end
 remotes.Parent = ReplicatedStorage
 
 local ctx = {
@@ -160,6 +246,7 @@ local ctx = {
 	Puffs = Puffs,
 	Steal = Steal,
 	Bonk = Bonk,
+	Progress = Progress,
 }
 
 function ctx.Notify(player: Player, text: string, color: Color3?)
@@ -173,6 +260,7 @@ World.Init(ctx)
 Puffs.Init(ctx)
 Steal.Init(ctx)
 Bonk.Init(ctx)
+Progress.Init(ctx)
 Data.StartAutosave()
 
 local function spawnCharacter(player: Player)
@@ -187,6 +275,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		task.wait(3)
 		spawnCharacter(player)
 	end)
+	Progress.ApplySpeed(player)
 	Bonk.HookCharacter(player)
 end
 
@@ -197,6 +286,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	Data.CreateLeaderstats(player)
+	Progress.LoadPlayer(player)
 
 	local island = World.Claim(player)
 	if island then
@@ -224,6 +314,7 @@ end
 local function onPlayerRemoving(player: Player)
 	Steal.OnPlayerRemoving(player)
 	Bonk.OnPlayerRemoving(player)
+	Progress.OnPlayerRemoving(player)
 	Puffs.UnloadPlayer(player)
 	World.Release(player)
 	Data.Save(player)
@@ -275,7 +366,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000B"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000006"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
+]]></ProtectedString></Properties></Item><Item class="Folder" referent="RBX0000000D"><Properties><string name="Name">Services</string></Properties><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">BonkService</string><ProtectedString name="Source"><![CDATA[-- The Bonk Bat: every player gets one. Hitting someone knocks them back,
 -- and if they were carrying a Puff, they drop it and it flies home.
 
 local Debris = game:GetService("Debris")
@@ -358,7 +449,7 @@ local function knockBack(attacker: Player, attackerRoot: BasePart, target: Playe
 	humanoid.PlatformStand = true
 	local push = Instance.new("BodyVelocity")
 	push.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-	push.Velocity = direction * Config.BonkPush + Vector3.new(0, 35, 0)
+	push.Velocity = direction * ctx.Progress.BonkPush(attacker) + Vector3.new(0, 35, 0)
 	push.Parent = root
 	Debris:AddItem(push, 0.2)
 
@@ -425,7 +516,7 @@ function BonkService.Init(context)
 end
 
 return BonkService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Loads and saves each player's coins and Puffs.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[-- Loads and saves each player's coins and Puffs.
 -- In Roblox Studio, saving only works after you publish the game and turn on
 -- "Enable Studio Access to API Services" in Game Settings > Security.
 
@@ -447,6 +538,9 @@ local function defaultData()
 		coins = Config.StartingCoins,
 		steals = 0,
 		puffs = { { slot = 1, id = Config.StarterPuff } },
+		upgrades = {}, -- [upgradeId] = level
+		discovered = {}, -- [puffId] = true
+		claimed = {}, -- [eggId] = true once the Index reward was collected
 	}
 end
 
@@ -505,8 +599,10 @@ function DataService.Load(player: Player)
 			data[key] = value
 		end
 	end
-	if type(data.puffs) ~= "table" then
-		data.puffs = {}
+	for _, key in { "puffs", "upgrades", "discovered", "claimed" } do
+		if type(data[key]) ~= "table" then
+			data[key] = {}
+		end
 	end
 
 	profiles[player] = data
@@ -605,12 +701,170 @@ function DataService.SaveAll()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000008"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">ProgressService</string><ProtectedString name="Source"><![CDATA[-- Shop upgrades (Speed, Bonk Power) and the Puff Index (which Puffs you've
+-- found, and the coin rewards for finding every Puff from an egg).
+--
+-- Progress is shown to the player's own screen through attributes on their
+-- Player object, for example "Upgrade_Speed" = 3, "Found_Sunny" = true,
+-- "Claimed_Cloud" = true, "Income" = 12.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+
+local ProgressService = {}
+
+local ctx
+local lastRequest = {} -- [Player] = time, to ignore spammed button presses
+
+local GREEN = Color3.fromRGB(130, 240, 140)
+local RED = Color3.fromRGB(255, 110, 110)
+
+local function tooFast(player: Player)
+	local now = os.clock()
+	if now - (lastRequest[player] or 0) < 0.25 then
+		return true
+	end
+	lastRequest[player] = now
+	return false
+end
+
+------------------------------------------------------------------
+-- Upgrades
+------------------------------------------------------------------
+function ProgressService.Level(player: Player, upgradeId: string): number
+	local data = ctx.Data.Get(player)
+	return data and data.upgrades[upgradeId] or 0
+end
+
+function ProgressService.WalkSpeed(player: Player): number
+	local upgrade = Config.GetUpgrade("Speed")
+	return Config.NormalWalkSpeed + ProgressService.Level(player, "Speed") * upgrade.perLevel
+end
+
+function ProgressService.BonkPush(player: Player): number
+	local upgrade = Config.GetUpgrade("Bonk")
+	return Config.BonkPush + ProgressService.Level(player, "Bonk") * upgrade.perLevel
+end
+
+-- Sets the character's speed: normal, or slower while carrying a Puff.
+function ProgressService.ApplySpeed(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local speed = ProgressService.WalkSpeed(player)
+	if ctx.Steal.IsCarrying(player) then
+		speed *= Config.CarrySpeedFactor
+	end
+	humanoid.WalkSpeed = speed
+end
+
+function ProgressService.BuyUpgrade(player: Player, upgradeId: any)
+	if type(upgradeId) ~= "string" or tooFast(player) then
+		return
+	end
+	local upgrade = Config.GetUpgrade(upgradeId)
+	local data = ctx.Data.Get(player)
+	if not upgrade or not data then
+		return
+	end
+	local level = data.upgrades[upgradeId] or 0
+	if level >= upgrade.maxLevel then
+		ctx.Notify(player, upgrade.name .. " is already maxed out!", RED)
+		return
+	end
+	local cost = Config.UpgradeCost(upgrade, level)
+	if data.coins < cost then
+		ctx.Notify(player, "You need " .. Format.Short(cost - data.coins) .. " more coins.", RED)
+		return
+	end
+
+	ctx.Data.AddCoins(player, -cost)
+	data.upgrades[upgradeId] = level + 1
+	player:SetAttribute("Upgrade_" .. upgradeId, level + 1)
+	ProgressService.ApplySpeed(player)
+	ctx.Notify(player, upgrade.name .. " upgraded to level " .. (level + 1) .. "!", GREEN)
+end
+
+------------------------------------------------------------------
+-- Index
+------------------------------------------------------------------
+function ProgressService.Discover(player: Player, puffId: string, silent: boolean?)
+	local data = ctx.Data.Get(player)
+	if not data or data.discovered[puffId] or not Config.Puffs[puffId] then
+		return
+	end
+	data.discovered[puffId] = true
+	player:SetAttribute("Found_" .. puffId, true)
+	if not silent then
+		ctx.Notify(player, "New Puff added to your Index: " .. Config.Puffs[puffId].name .. "!", GREEN)
+	end
+end
+
+function ProgressService.ClaimIndex(player: Player, eggId: any)
+	if type(eggId) ~= "string" or tooFast(player) then
+		return
+	end
+	local egg = Config.GetEgg(eggId)
+	local data = ctx.Data.Get(player)
+	if not egg or not data or data.claimed[eggId] then
+		return
+	end
+	for puffId in egg.odds do
+		if not data.discovered[puffId] then
+			ctx.Notify(player, "Find every Puff from the " .. egg.name .. " first!", RED)
+			return
+		end
+	end
+	local reward = Config.IndexRewards[eggId] or 0
+	data.claimed[eggId] = true
+	player:SetAttribute("Claimed_" .. eggId, true)
+	ctx.Data.AddCoins(player, reward)
+	ctx.Notify(player, egg.name .. " Index complete! +" .. Format.Short(reward) .. " coins", GREEN)
+end
+
+-- Copies saved progress onto the Player so their screen can show it.
+function ProgressService.LoadPlayer(player: Player)
+	local data = ctx.Data.Get(player)
+	if not data then
+		return
+	end
+	for _, entry in data.puffs do
+		ProgressService.Discover(player, entry.id, true)
+	end
+	for upgradeId, level in data.upgrades do
+		player:SetAttribute("Upgrade_" .. upgradeId, level)
+	end
+	for puffId in data.discovered do
+		player:SetAttribute("Found_" .. puffId, true)
+	end
+	for eggId in data.claimed do
+		player:SetAttribute("Claimed_" .. eggId, true)
+	end
+end
+
+function ProgressService.OnPlayerRemoving(player: Player)
+	lastRequest[player] = nil
+end
+
+function ProgressService.Init(context)
+	ctx = context
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	remotes:WaitForChild("BuyUpgrade").OnServerEvent:Connect(ProgressService.BuyUpgrade)
+	remotes:WaitForChild("ClaimIndex").OnServerEvent:Connect(ProgressService.ClaimIndex)
+end
+
+return ProgressService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">PuffService</string><ProtectedString name="Source"><![CDATA[-- Puffs: building their models, placing them on island pads, hatching eggs,
 -- selling, and paying out coins every second.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 
 local PuffService = {}
 
@@ -717,7 +971,7 @@ function PuffService.CreateModel(id: string)
 	gui.LightInfluence = 0
 	gui.Parent = body
 	addLabel(gui, info.name, Config.RarityColors[info.rarity], 0)
-	addLabel(gui, "+" .. info.income .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
+	addLabel(gui, "+" .. Format.Short(info.income) .. "/s  " .. info.rarity, Color3.fromRGB(255, 240, 150), 0.5)
 
 	local snatch = Instance.new("ProximityPrompt")
 	snatch.ActionText = "Snatch!"
@@ -732,7 +986,7 @@ function PuffService.CreateModel(id: string)
 	snatch.Parent = body
 
 	local sell = Instance.new("ProximityPrompt")
-	sell.ActionText = "Sell (+" .. info.income * Config.SellMultiplier .. ")"
+	sell.ActionText = "Sell (+" .. Format.Short(info.income * Config.SellMultiplier) .. ")"
 	sell.ObjectText = info.name
 	sell.HoldDuration = 1
 	sell.KeyboardKeyCode = Enum.KeyCode.F
@@ -826,6 +1080,7 @@ function PuffService.AddPuff(player: Player, id: string)
 	end
 	table.insert(data.puffs, { slot = slot, id = id })
 	PuffService.Place(player, slot, id)
+	ctx.Progress.Discover(player, id)
 	return slot
 end
 
@@ -908,7 +1163,7 @@ function PuffService.Hatch(player: Player, eggId: string)
 	if data.coins < egg.price then
 		ctx.Notify(
 			player,
-			"You need " .. (egg.price - data.coins) .. " more coins for a " .. egg.name .. ".",
+			"You need " .. Format.Short(egg.price - data.coins) .. " more coins for a " .. egg.name .. ".",
 			Color3.fromRGB(255, 120, 120)
 		)
 		return
@@ -937,7 +1192,11 @@ function PuffService.Sell(player: Player, slot: number)
 	local price = info.income * Config.SellMultiplier
 	PuffService.RemoveEntry(player, slot)
 	ctx.Data.AddCoins(player, price)
-	ctx.Notify(player, "Sold " .. info.name .. " for " .. price .. " coins.", Color3.fromRGB(255, 230, 120))
+	ctx.Notify(
+		player,
+		"Sold " .. info.name .. " for " .. Format.Short(price) .. " coins.",
+		Color3.fromRGB(255, 230, 120)
+	)
 end
 
 function PuffService.IncomePerSecond(player: Player)
@@ -962,12 +1221,13 @@ function PuffService.Init(context)
 			task.wait(1)
 			for player in placed do
 				local income = PuffService.IncomePerSecond(player)
+				player:SetAttribute("Income", income)
 				if income > 0 then
 					ctx.Data.AddCoins(player, income)
 				end
 				local island = ctx.World.GetIsland(player)
 				if island then
-					island.sign.Text = player.DisplayName .. "'s Island  +" .. income .. "/s"
+					island.sign.Text = player.DisplayName .. "'s Island  +" .. Format.Short(income) .. "/s"
 				end
 			end
 		end
@@ -975,7 +1235,7 @@ function PuffService.Init(context)
 end
 
 return PuffService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000B"><Properties><string name="Name">StealService</string><ProtectedString name="Source"><![CDATA[-- Snatching: grabbing another player's Puff, carrying it home, dropping it
 -- when bonked, and the island lock shield. The server checks every step,
 -- so a cheating client can't steal from far away or through a shield.
 
@@ -1022,10 +1282,7 @@ local function endCarry(thief: Player)
 	if record.model then
 		record.model:Destroy()
 	end
-	local _, humanoid = getAlive(thief)
-	if humanoid then
-		humanoid.WalkSpeed = Config.NormalWalkSpeed
-	end
+	ctx.Progress.ApplySpeed(thief)
 	return record
 end
 
@@ -1049,7 +1306,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	if thief == owner or carrying[thief] or type(slot) ~= "number" then
 		return
 	end
-	local character, humanoid, root = getAlive(thief)
+	local character, _, root = getAlive(thief)
 	if not character then
 		return
 	end
@@ -1101,7 +1358,7 @@ function StealService.TrySnatch(thief: Player, owner: Player, slot: number)
 	model.PrimaryPart.Anchored = false
 
 	carrying[thief] = { owner = owner, slot = slot, id = id, model = model }
-	humanoid.WalkSpeed = Config.CarryWalkSpeed
+	ctx.Progress.ApplySpeed(thief)
 
 	ctx.Notify(thief, "You snatched a " .. info.name .. "! Run back to your island!", GOLD)
 	ctx.Notify(owner, thief.DisplayName .. " is snatching your " .. info.name .. "! Bonk them!", RED)
@@ -1202,7 +1459,7 @@ function StealService.Init(context)
 end
 
 return StealService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000A"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX0000000C"><Properties><string name="Name">WorldService</string><ProtectedString name="Source"><![CDATA[-- Builds the sky world when the server starts: a middle hub, one floating
 -- island per player, and wooden bridges between them. Also hands out islands.
 
 local Lighting = game:GetService("Lighting")
@@ -1210,6 +1467,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 
 local WorldService = {}
 WorldService.Islands = {}
@@ -1457,10 +1715,20 @@ local function buildIsland(index: number, angle: number)
 			CanCollide = false,
 		})
 		local label = invisiblePart(model, onTop(x, -18, 8))
-		WorldService.MakeLabel(label, egg.name .. "\n" .. egg.price .. " coins", UDim2.fromOffset(140, 50), 60)
+		WorldService.MakeLabel(
+			label,
+			egg.name .. "\n" .. Format.Short(egg.price) .. " coins",
+			UDim2.fromOffset(140, 50),
+			60
+		)
 
-		local prompt =
-			WorldService.MakePrompt(pedestal, "Hatch", "Hatch", egg.name .. " (" .. egg.price .. ")", "Owner")
+		local prompt = WorldService.MakePrompt(
+			pedestal,
+			"Hatch",
+			"Hatch",
+			egg.name .. " (" .. Format.Short(egg.price) .. ")",
+			"Owner"
+		)
 		prompt:SetAttribute("EggId", egg.id)
 		table.insert(island.ownerPrompts, prompt)
 	end
@@ -1572,7 +1840,7 @@ function WorldService.IsOnIsland(island, position: Vector3)
 end
 
 return WorldService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX0000000F"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX0000000E"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000D"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000012"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000011"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000F"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
 -- people, pop-up messages, and makes Puffs bob gently.
 
 local Players = game:GetService("Players")
@@ -1582,6 +1850,10 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
+
+-- Coins, speed, Shop, Index and Eggs windows
+local Hud = require(script.Parent:WaitForChild("Hud"))
+Hud.Start()
 
 ------------------------------------------------------------------
 -- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
@@ -1736,4 +2008,589 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins and speed at the bottom left, menu buttons
+-- on the left, and the Shop, Index and Eggs windows.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+
+local Hud = {}
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.new(1, 1, 1)
+local DARK = Color3.fromRGB(30, 38, 70)
+local PANEL = Color3.fromRGB(45, 55, 95)
+
+------------------------------------------------------------------
+-- Small helpers for building UI in code
+------------------------------------------------------------------
+local function new(className: string, props, children)
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+
+local function corner(radius: number)
+	return new("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function stroke(color: Color3, thickness: number)
+	return new("UIStroke", {
+		Color = color,
+		Thickness = thickness,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+local function text(props)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = props.Font or FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = if props.TextScaled == nil then true else props.TextScaled
+	local label = new("TextLabel", props)
+	new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 2, Parent = label })
+	return label
+end
+
+local function button(props, onClick)
+	props.Font = props.Font or FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = true
+	props.AutoButtonColor = true
+	local b = new("TextButton", props, { corner(12) })
+	new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 2, Parent = b })
+	new("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+		PaddingLeft = UDim.new(0, 8),
+		PaddingRight = UDim.new(0, 8),
+		Parent = b,
+	})
+	-- A little "pop" when pressed
+	local scale = new("UIScale", { Parent = b })
+	b.MouseButton1Click:Connect(function()
+		scale.Scale = 0.9
+		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		onClick()
+	end)
+	return b
+end
+
+------------------------------------------------------------------
+-- Screen and scaling (so it fits phones and big monitors)
+------------------------------------------------------------------
+local screen = new("ScreenGui", {
+	Name = "CloudSnatchersMenus",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+
+local function fitScale(uiScale: UIScale)
+	local camera = Workspace.CurrentCamera
+	local function update()
+		local height = camera.ViewportSize.Y
+		uiScale.Scale = math.clamp(height / 900, 0.55, 1.3)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+	update()
+end
+
+------------------------------------------------------------------
+-- Bottom-left stats
+------------------------------------------------------------------
+local stats = new("Frame", {
+	Name = "Stats",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -16),
+	Size = UDim2.fromOffset(360, 150),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+fitScale(new("UIScale", { Parent = stats }))
+
+local speedLabel = text({
+	Name = "Speed",
+	Position = UDim2.fromOffset(0, 0),
+	Size = UDim2.fromOffset(360, 40),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 120, 230),
+	Text = "",
+	Parent = stats,
+})
+local coinsLabel = text({
+	Name = "Coins",
+	Position = UDim2.fromOffset(0, 42),
+	Size = UDim2.fromOffset(360, 66),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 225, 70),
+	Text = "",
+	Parent = stats,
+})
+local incomeLabel = text({
+	Name = "Income",
+	Position = UDim2.fromOffset(4, 110),
+	Size = UDim2.fromOffset(360, 34),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(140, 255, 140),
+	Text = "",
+	Parent = stats,
+})
+
+local function coinValue(): number
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+	return coins and coins.Value or 0
+end
+
+local displayedCoins = 0
+local function refreshStats()
+	local speedLevel = player:GetAttribute("Upgrade_Speed") or 0
+	local walkSpeed = Config.NormalWalkSpeed + speedLevel * Config.GetUpgrade("Speed").perLevel
+	speedLabel.Text = "Speed " .. walkSpeed
+	incomeLabel.Text = "+" .. Format.Short(player:GetAttribute("Income") or 0) .. " coins/s"
+end
+
+-- Coins count up smoothly instead of jumping.
+task.spawn(function()
+	while true do
+		local target = coinValue()
+		if displayedCoins ~= target then
+			local step = math.max(1, math.abs(target - displayedCoins) * 0.25)
+			if math.abs(target - displayedCoins) <= step then
+				displayedCoins = target
+			elseif target > displayedCoins then
+				displayedCoins += step
+			else
+				displayedCoins -= step
+			end
+		end
+		coinsLabel.Text = Format.Short(displayedCoins) .. " coins"
+		task.wait(0.05)
+	end
+end)
+
+------------------------------------------------------------------
+-- Windows
+------------------------------------------------------------------
+local windows = {}
+local openWindow = nil
+
+local function makeWindow(title: string, color: Color3)
+	local frame = new("Frame", {
+		Name = title,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(760, 500),
+		BackgroundColor3 = PANEL,
+		Visible = false,
+		Parent = screen,
+	}, { corner(18), stroke(Color3.fromRGB(20, 20, 40), 4) })
+	fitScale(new("UIScale", { Parent = frame }))
+
+	local header = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 70),
+		BackgroundColor3 = color,
+		Parent = frame,
+	}, { corner(18) })
+	text({
+		Position = UDim2.fromOffset(24, 8),
+		Size = UDim2.new(1, -120, 0, 54),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		Parent = header,
+	})
+	button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(52, 50),
+		BackgroundColor3 = Color3.fromRGB(230, 60, 70),
+		Text = "X",
+		Parent = header,
+	}, function()
+		frame.Visible = false
+		openWindow = nil
+	end)
+
+	local body = new("Frame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(16, 86),
+		Size = UDim2.new(1, -32, 1, -102),
+		BackgroundTransparency = 1,
+		Parent = frame,
+	})
+	windows[title] = frame
+	return frame, body
+end
+
+local function toggleWindow(title: string)
+	local frame = windows[title]
+	if openWindow and openWindow ~= frame then
+		openWindow.Visible = false
+	end
+	frame.Visible = not frame.Visible
+	openWindow = if frame.Visible then frame else nil
+	if frame.Visible then
+		local scale = frame:FindFirstChildOfClass("UIScale")
+		local target = scale.Scale
+		scale.Scale = target * 0.8
+		TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = target }):Play()
+	end
+end
+
+------------------------------------------------------------------
+-- Shop window
+------------------------------------------------------------------
+local _, shopBody = makeWindow("Shop", Color3.fromRGB(70, 200, 90))
+new("UIListLayout", { Padding = UDim.new(0, 12), Parent = shopBody })
+
+local shopRows = {}
+for _, upgrade in Config.Upgrades do
+	local row = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 120),
+		BackgroundColor3 = DARK,
+		Parent = shopBody,
+	}, { corner(14) })
+	local title = text({
+		Position = UDim2.fromOffset(18, 10),
+		Size = UDim2.new(1, -260, 0, 44),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = row,
+	})
+	text({
+		Position = UDim2.fromOffset(18, 58),
+		Size = UDim2.new(1, -260, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(200, 210, 255),
+		Text = upgrade.description,
+		Parent = row,
+	})
+	local buy = button({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		Size = UDim2.fromOffset(220, 76),
+		BackgroundColor3 = Color3.fromRGB(70, 200, 90),
+		Parent = row,
+	}, function()
+		remotes.BuyUpgrade:FireServer(upgrade.id)
+	end)
+	shopRows[upgrade.id] = { title = title, buy = buy, upgrade = upgrade }
+end
+
+local function refreshShop()
+	for id, row in shopRows do
+		local level = player:GetAttribute("Upgrade_" .. id) or 0
+		local upgrade = row.upgrade
+		row.title.Text = upgrade.name .. "  (Level " .. level .. "/" .. upgrade.maxLevel .. ")"
+		if level >= upgrade.maxLevel then
+			row.buy.Text = "MAX"
+			row.buy.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
+		else
+			local cost = Config.UpgradeCost(upgrade, level)
+			row.buy.Text = "Buy " .. Format.Short(cost)
+			row.buy.BackgroundColor3 = if coinValue() >= cost
+				then Color3.fromRGB(70, 200, 90)
+				else Color3.fromRGB(170, 80, 80)
+		end
+	end
+end
+
+------------------------------------------------------------------
+-- Index window
+------------------------------------------------------------------
+local _, indexBody = makeWindow("Puff Index", Color3.fromRGB(70, 160, 255))
+local selectedEgg = Config.Eggs[1].id
+
+local tabs = new("Frame", {
+	Size = UDim2.new(0, 170, 1, -60),
+	BackgroundTransparency = 1,
+	Parent = indexBody,
+}, { new("UIListLayout", { Padding = UDim.new(0, 10) }) })
+
+local grid = new("Frame", {
+	Position = UDim2.fromOffset(186, 0),
+	Size = UDim2.new(1, -186, 1, -140),
+	BackgroundTransparency = 1,
+	Parent = indexBody,
+}, {
+	new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(128, 150),
+		CellPadding = UDim2.fromOffset(12, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local progressBack = new("Frame", {
+	Position = UDim2.new(0, 186, 1, -128),
+	Size = UDim2.new(1, -186, 0, 44),
+	BackgroundColor3 = Color3.fromRGB(20, 24, 45),
+	Parent = indexBody,
+}, { corner(12) })
+local progressFill = new("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromRGB(90, 220, 110),
+	Parent = progressBack,
+}, { corner(12) })
+local progressText = text({ Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = progressBack })
+
+local rewardText = text({
+	Position = UDim2.new(0, 186, 1, -72),
+	Size = UDim2.new(1, -420, 0, 60),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 225, 70),
+	Parent = indexBody,
+})
+local claimButton = button({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 1, -72),
+	Size = UDim2.fromOffset(220, 66),
+	Parent = indexBody,
+}, function()
+	remotes.ClaimIndex:FireServer(selectedEgg)
+end)
+
+local totalText = text({
+	Position = UDim2.new(0, 0, 1, -50),
+	Size = UDim2.fromOffset(170, 44),
+	TextColor3 = Color3.fromRGB(200, 210, 255),
+	Parent = indexBody,
+})
+
+local function puffCard(puffId: string, found: boolean, order: number)
+	local info = Config.Puffs[puffId]
+	local card = new("Frame", {
+		LayoutOrder = order,
+		BackgroundColor3 = if found then Config.RarityColors[info.rarity] else Color3.fromRGB(25, 28, 45),
+		Parent = grid,
+	}, { corner(14), stroke(Color3.fromRGB(20, 20, 40), 3) })
+
+	-- A simple drawn Puff: round body with eyes (a dark shape if not found yet)
+	local bodyColor = if found then info.color else Color3.fromRGB(10, 10, 20)
+	local body = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 34),
+		Size = UDim2.fromOffset(70, 60),
+		BackgroundColor3 = bodyColor,
+		Parent = card,
+	}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	if found then
+		for _, x in { 0.3, 0.7 } do
+			new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(x, 0.42),
+				Size = UDim2.fromOffset(10, 12),
+				BackgroundColor3 = Color3.fromRGB(25, 25, 35),
+				Parent = body,
+			}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+		end
+	end
+
+	text({
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 0, 28),
+		Text = if found then info.name else "???",
+		Parent = card,
+	})
+	text({
+		Position = UDim2.new(0, 4, 1, -50),
+		Size = UDim2.new(1, -8, 0, 22),
+		Text = info.rarity,
+		Parent = card,
+	})
+	text({
+		Position = UDim2.new(0, 4, 1, -28),
+		Size = UDim2.new(1, -8, 0, 24),
+		TextColor3 = Color3.fromRGB(150, 255, 150),
+		Text = if found then "+" .. Format.Short(info.income) .. "/s" else "",
+		Parent = card,
+	})
+end
+
+local tabButtons = {}
+local refreshIndex
+
+for _, egg in Config.Eggs do
+	tabButtons[egg.id] = button({
+		Size = UDim2.new(1, 0, 0, 64),
+		BackgroundColor3 = DARK,
+		Text = egg.name,
+		Parent = tabs,
+	}, function()
+		selectedEgg = egg.id
+		refreshIndex()
+	end)
+end
+
+function refreshIndex()
+	for _, child in grid:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local egg = Config.GetEgg(selectedEgg)
+	local puffs = Config.EggPuffs(egg)
+	local foundCount = 0
+	for order, puffId in puffs do
+		local found = player:GetAttribute("Found_" .. puffId) == true
+		if found then
+			foundCount += 1
+		end
+		puffCard(puffId, found, order)
+	end
+
+	progressFill.Size = UDim2.fromScale(foundCount / #puffs, 1)
+	progressText.Text = foundCount .. " / " .. #puffs
+	rewardText.Text = "Reward: " .. Format.Short(Config.IndexRewards[egg.id] or 0) .. " coins"
+
+	local claimed = player:GetAttribute("Claimed_" .. egg.id) == true
+	if claimed then
+		claimButton.Text = "CLAIMED!"
+		claimButton.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
+	elseif foundCount == #puffs then
+		claimButton.Text = "CLAIM!"
+		claimButton.BackgroundColor3 = Color3.fromRGB(70, 200, 90)
+	else
+		claimButton.Text = "Locked"
+		claimButton.BackgroundColor3 = Color3.fromRGB(80, 85, 110)
+	end
+
+	for id, tab in tabButtons do
+		tab.BackgroundColor3 = if id == selectedEgg then Color3.fromRGB(70, 160, 255) else DARK
+	end
+
+	local total, found = 0, 0
+	for puffId in Config.Puffs do
+		total += 1
+		if player:GetAttribute("Found_" .. puffId) then
+			found += 1
+		end
+	end
+	totalText.Text = "Found " .. found .. "/" .. total
+end
+
+------------------------------------------------------------------
+-- Eggs window: what each egg can give you
+------------------------------------------------------------------
+local _, eggsBody = makeWindow("Eggs", Color3.fromRGB(255, 150, 60))
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 12),
+	Parent = eggsBody,
+})
+for _, egg in Config.Eggs do
+	local column = new("Frame", {
+		Size = UDim2.new(1 / #Config.Eggs, -8, 1, 0),
+		BackgroundColor3 = DARK,
+		Parent = eggsBody,
+	}, { corner(14) })
+	text({ Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 40), Text = egg.name, Parent = column })
+	text({
+		Position = UDim2.fromOffset(8, 50),
+		Size = UDim2.new(1, -16, 0, 32),
+		TextColor3 = Color3.fromRGB(255, 225, 70),
+		Text = Format.Short(egg.price) .. " coins",
+		Parent = column,
+	})
+	local total = 0
+	for _, weight in egg.odds do
+		total += weight
+	end
+	for i, puffId in Config.EggPuffs(egg) do
+		local info = Config.Puffs[puffId]
+		local percent = math.floor(egg.odds[puffId] / total * 1000 + 0.5) / 10
+		text({
+			Position = UDim2.fromOffset(12, 92 + (i - 1) * 40),
+			Size = UDim2.new(1, -24, 0, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Config.RarityColors[info.rarity],
+			Text = info.name .. "  " .. percent .. "%",
+			Parent = column,
+		})
+	end
+	text({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -8),
+		Size = UDim2.new(1, -16, 0, 50),
+		TextColor3 = Color3.fromRGB(200, 210, 255),
+		Text = "Hatch it on your island!",
+		Parent = column,
+	})
+end
+
+------------------------------------------------------------------
+-- Menu buttons on the left
+------------------------------------------------------------------
+local menu = new("Frame", {
+	Name = "Menu",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 16, 0.45, 0),
+	Size = UDim2.fromOffset(220, 260),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, { new("UIListLayout", { Padding = UDim.new(0, 12) }) })
+fitScale(new("UIScale", { Parent = menu }))
+
+local menuButtons = {
+	{ title = "Shop", color = Color3.fromRGB(70, 200, 90) },
+	{ title = "Puff Index", color = Color3.fromRGB(70, 160, 255) },
+	{ title = "Eggs", color = Color3.fromRGB(255, 150, 60) },
+}
+for _, entry in menuButtons do
+	button({
+		Size = UDim2.fromOffset(220, 72),
+		BackgroundColor3 = entry.color,
+		Text = entry.title,
+		Parent = menu,
+	}, function()
+		toggleWindow(entry.title)
+		refreshShop()
+		refreshIndex()
+	end)
+end
+
+------------------------------------------------------------------
+-- Keep everything up to date
+------------------------------------------------------------------
+function Hud.Start()
+	player.AttributeChanged:Connect(function()
+		refreshStats()
+		if windows["Shop"].Visible then
+			refreshShop()
+		end
+		if windows["Puff Index"].Visible then
+			refreshIndex()
+		end
+	end)
+	task.spawn(function()
+		local leaderstats = player:WaitForChild("leaderstats")
+		leaderstats:WaitForChild("Coins").Changed:Connect(function()
+			if windows["Shop"].Visible then
+				refreshShop()
+			end
+		end)
+	end)
+	refreshStats()
+	refreshShop()
+	refreshIndex()
+end
+
+return Hud
 ]]></ProtectedString></Properties></Item></Item></Item></roblox>

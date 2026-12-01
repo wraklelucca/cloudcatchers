@@ -1,0 +1,585 @@
+-- The on-screen interface: coins and speed at the bottom left, menu buttons
+-- on the left, and the Shop, Index and Eggs windows.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+
+local Hud = {}
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.new(1, 1, 1)
+local DARK = Color3.fromRGB(30, 38, 70)
+local PANEL = Color3.fromRGB(45, 55, 95)
+
+------------------------------------------------------------------
+-- Small helpers for building UI in code
+------------------------------------------------------------------
+local function new(className: string, props, children)
+	local instance = Instance.new(className)
+	for key, value in props do
+		if key ~= "Parent" then
+			(instance :: any)[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = instance
+	end
+	if props.Parent then
+		instance.Parent = props.Parent
+	end
+	return instance
+end
+
+local function corner(radius: number)
+	return new("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function stroke(color: Color3, thickness: number)
+	return new("UIStroke", {
+		Color = color,
+		Thickness = thickness,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+local function text(props)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = props.Font or FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = if props.TextScaled == nil then true else props.TextScaled
+	local label = new("TextLabel", props)
+	new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 2, Parent = label })
+	return label
+end
+
+local function button(props, onClick)
+	props.Font = props.Font or FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = true
+	props.AutoButtonColor = true
+	local b = new("TextButton", props, { corner(12) })
+	new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 2, Parent = b })
+	new("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+		PaddingLeft = UDim.new(0, 8),
+		PaddingRight = UDim.new(0, 8),
+		Parent = b,
+	})
+	-- A little "pop" when pressed
+	local scale = new("UIScale", { Parent = b })
+	b.MouseButton1Click:Connect(function()
+		scale.Scale = 0.9
+		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		onClick()
+	end)
+	return b
+end
+
+------------------------------------------------------------------
+-- Screen and scaling (so it fits phones and big monitors)
+------------------------------------------------------------------
+local screen = new("ScreenGui", {
+	Name = "CloudSnatchersMenus",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+
+local function fitScale(uiScale: UIScale)
+	local camera = Workspace.CurrentCamera
+	local function update()
+		local height = camera.ViewportSize.Y
+		uiScale.Scale = math.clamp(height / 900, 0.55, 1.3)
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+	update()
+end
+
+------------------------------------------------------------------
+-- Bottom-left stats
+------------------------------------------------------------------
+local stats = new("Frame", {
+	Name = "Stats",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -16),
+	Size = UDim2.fromOffset(360, 150),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+fitScale(new("UIScale", { Parent = stats }))
+
+local speedLabel = text({
+	Name = "Speed",
+	Position = UDim2.fromOffset(0, 0),
+	Size = UDim2.fromOffset(360, 40),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 120, 230),
+	Text = "",
+	Parent = stats,
+})
+local coinsLabel = text({
+	Name = "Coins",
+	Position = UDim2.fromOffset(0, 42),
+	Size = UDim2.fromOffset(360, 66),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 225, 70),
+	Text = "",
+	Parent = stats,
+})
+local incomeLabel = text({
+	Name = "Income",
+	Position = UDim2.fromOffset(4, 110),
+	Size = UDim2.fromOffset(360, 34),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(140, 255, 140),
+	Text = "",
+	Parent = stats,
+})
+
+local function coinValue(): number
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+	return coins and coins.Value or 0
+end
+
+local displayedCoins = 0
+local function refreshStats()
+	local speedLevel = player:GetAttribute("Upgrade_Speed") or 0
+	local walkSpeed = Config.NormalWalkSpeed + speedLevel * Config.GetUpgrade("Speed").perLevel
+	speedLabel.Text = "Speed " .. walkSpeed
+	incomeLabel.Text = "+" .. Format.Short(player:GetAttribute("Income") or 0) .. " coins/s"
+end
+
+-- Coins count up smoothly instead of jumping.
+task.spawn(function()
+	while true do
+		local target = coinValue()
+		if displayedCoins ~= target then
+			local step = math.max(1, math.abs(target - displayedCoins) * 0.25)
+			if math.abs(target - displayedCoins) <= step then
+				displayedCoins = target
+			elseif target > displayedCoins then
+				displayedCoins += step
+			else
+				displayedCoins -= step
+			end
+		end
+		coinsLabel.Text = Format.Short(displayedCoins) .. " coins"
+		task.wait(0.05)
+	end
+end)
+
+------------------------------------------------------------------
+-- Windows
+------------------------------------------------------------------
+local windows = {}
+local openWindow = nil
+
+local function makeWindow(title: string, color: Color3)
+	local frame = new("Frame", {
+		Name = title,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(760, 500),
+		BackgroundColor3 = PANEL,
+		Visible = false,
+		Parent = screen,
+	}, { corner(18), stroke(Color3.fromRGB(20, 20, 40), 4) })
+	fitScale(new("UIScale", { Parent = frame }))
+
+	local header = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 70),
+		BackgroundColor3 = color,
+		Parent = frame,
+	}, { corner(18) })
+	text({
+		Position = UDim2.fromOffset(24, 8),
+		Size = UDim2.new(1, -120, 0, 54),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = title,
+		Parent = header,
+	})
+	button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(52, 50),
+		BackgroundColor3 = Color3.fromRGB(230, 60, 70),
+		Text = "X",
+		Parent = header,
+	}, function()
+		frame.Visible = false
+		openWindow = nil
+	end)
+
+	local body = new("Frame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(16, 86),
+		Size = UDim2.new(1, -32, 1, -102),
+		BackgroundTransparency = 1,
+		Parent = frame,
+	})
+	windows[title] = frame
+	return frame, body
+end
+
+local function toggleWindow(title: string)
+	local frame = windows[title]
+	if openWindow and openWindow ~= frame then
+		openWindow.Visible = false
+	end
+	frame.Visible = not frame.Visible
+	openWindow = if frame.Visible then frame else nil
+	if frame.Visible then
+		local scale = frame:FindFirstChildOfClass("UIScale")
+		local target = scale.Scale
+		scale.Scale = target * 0.8
+		TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = target }):Play()
+	end
+end
+
+------------------------------------------------------------------
+-- Shop window
+------------------------------------------------------------------
+local _, shopBody = makeWindow("Shop", Color3.fromRGB(70, 200, 90))
+new("UIListLayout", { Padding = UDim.new(0, 12), Parent = shopBody })
+
+local shopRows = {}
+for _, upgrade in Config.Upgrades do
+	local row = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 120),
+		BackgroundColor3 = DARK,
+		Parent = shopBody,
+	}, { corner(14) })
+	local title = text({
+		Position = UDim2.fromOffset(18, 10),
+		Size = UDim2.new(1, -260, 0, 44),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = row,
+	})
+	text({
+		Position = UDim2.fromOffset(18, 58),
+		Size = UDim2.new(1, -260, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(200, 210, 255),
+		Text = upgrade.description,
+		Parent = row,
+	})
+	local buy = button({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0.5, 0),
+		Size = UDim2.fromOffset(220, 76),
+		BackgroundColor3 = Color3.fromRGB(70, 200, 90),
+		Parent = row,
+	}, function()
+		remotes.BuyUpgrade:FireServer(upgrade.id)
+	end)
+	shopRows[upgrade.id] = { title = title, buy = buy, upgrade = upgrade }
+end
+
+local function refreshShop()
+	for id, row in shopRows do
+		local level = player:GetAttribute("Upgrade_" .. id) or 0
+		local upgrade = row.upgrade
+		row.title.Text = upgrade.name .. "  (Level " .. level .. "/" .. upgrade.maxLevel .. ")"
+		if level >= upgrade.maxLevel then
+			row.buy.Text = "MAX"
+			row.buy.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
+		else
+			local cost = Config.UpgradeCost(upgrade, level)
+			row.buy.Text = "Buy " .. Format.Short(cost)
+			row.buy.BackgroundColor3 = if coinValue() >= cost
+				then Color3.fromRGB(70, 200, 90)
+				else Color3.fromRGB(170, 80, 80)
+		end
+	end
+end
+
+------------------------------------------------------------------
+-- Index window
+------------------------------------------------------------------
+local _, indexBody = makeWindow("Puff Index", Color3.fromRGB(70, 160, 255))
+local selectedEgg = Config.Eggs[1].id
+
+local tabs = new("Frame", {
+	Size = UDim2.new(0, 170, 1, -60),
+	BackgroundTransparency = 1,
+	Parent = indexBody,
+}, { new("UIListLayout", { Padding = UDim.new(0, 10) }) })
+
+local grid = new("Frame", {
+	Position = UDim2.fromOffset(186, 0),
+	Size = UDim2.new(1, -186, 1, -140),
+	BackgroundTransparency = 1,
+	Parent = indexBody,
+}, {
+	new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(128, 150),
+		CellPadding = UDim2.fromOffset(12, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local progressBack = new("Frame", {
+	Position = UDim2.new(0, 186, 1, -128),
+	Size = UDim2.new(1, -186, 0, 44),
+	BackgroundColor3 = Color3.fromRGB(20, 24, 45),
+	Parent = indexBody,
+}, { corner(12) })
+local progressFill = new("Frame", {
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.fromRGB(90, 220, 110),
+	Parent = progressBack,
+}, { corner(12) })
+local progressText = text({ Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = progressBack })
+
+local rewardText = text({
+	Position = UDim2.new(0, 186, 1, -72),
+	Size = UDim2.new(1, -420, 0, 60),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 225, 70),
+	Parent = indexBody,
+})
+local claimButton = button({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 1, -72),
+	Size = UDim2.fromOffset(220, 66),
+	Parent = indexBody,
+}, function()
+	remotes.ClaimIndex:FireServer(selectedEgg)
+end)
+
+local totalText = text({
+	Position = UDim2.new(0, 0, 1, -50),
+	Size = UDim2.fromOffset(170, 44),
+	TextColor3 = Color3.fromRGB(200, 210, 255),
+	Parent = indexBody,
+})
+
+local function puffCard(puffId: string, found: boolean, order: number)
+	local info = Config.Puffs[puffId]
+	local card = new("Frame", {
+		LayoutOrder = order,
+		BackgroundColor3 = if found then Config.RarityColors[info.rarity] else Color3.fromRGB(25, 28, 45),
+		Parent = grid,
+	}, { corner(14), stroke(Color3.fromRGB(20, 20, 40), 3) })
+
+	-- A simple drawn Puff: round body with eyes (a dark shape if not found yet)
+	local bodyColor = if found then info.color else Color3.fromRGB(10, 10, 20)
+	local body = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 34),
+		Size = UDim2.fromOffset(70, 60),
+		BackgroundColor3 = bodyColor,
+		Parent = card,
+	}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	if found then
+		for _, x in { 0.3, 0.7 } do
+			new("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(x, 0.42),
+				Size = UDim2.fromOffset(10, 12),
+				BackgroundColor3 = Color3.fromRGB(25, 25, 35),
+				Parent = body,
+			}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+		end
+	end
+
+	text({
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 0, 28),
+		Text = if found then info.name else "???",
+		Parent = card,
+	})
+	text({
+		Position = UDim2.new(0, 4, 1, -50),
+		Size = UDim2.new(1, -8, 0, 22),
+		Text = info.rarity,
+		Parent = card,
+	})
+	text({
+		Position = UDim2.new(0, 4, 1, -28),
+		Size = UDim2.new(1, -8, 0, 24),
+		TextColor3 = Color3.fromRGB(150, 255, 150),
+		Text = if found then "+" .. Format.Short(info.income) .. "/s" else "",
+		Parent = card,
+	})
+end
+
+local tabButtons = {}
+local refreshIndex
+
+for _, egg in Config.Eggs do
+	tabButtons[egg.id] = button({
+		Size = UDim2.new(1, 0, 0, 64),
+		BackgroundColor3 = DARK,
+		Text = egg.name,
+		Parent = tabs,
+	}, function()
+		selectedEgg = egg.id
+		refreshIndex()
+	end)
+end
+
+function refreshIndex()
+	for _, child in grid:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local egg = Config.GetEgg(selectedEgg)
+	local puffs = Config.EggPuffs(egg)
+	local foundCount = 0
+	for order, puffId in puffs do
+		local found = player:GetAttribute("Found_" .. puffId) == true
+		if found then
+			foundCount += 1
+		end
+		puffCard(puffId, found, order)
+	end
+
+	progressFill.Size = UDim2.fromScale(foundCount / #puffs, 1)
+	progressText.Text = foundCount .. " / " .. #puffs
+	rewardText.Text = "Reward: " .. Format.Short(Config.IndexRewards[egg.id] or 0) .. " coins"
+
+	local claimed = player:GetAttribute("Claimed_" .. egg.id) == true
+	if claimed then
+		claimButton.Text = "CLAIMED!"
+		claimButton.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
+	elseif foundCount == #puffs then
+		claimButton.Text = "CLAIM!"
+		claimButton.BackgroundColor3 = Color3.fromRGB(70, 200, 90)
+	else
+		claimButton.Text = "Locked"
+		claimButton.BackgroundColor3 = Color3.fromRGB(80, 85, 110)
+	end
+
+	for id, tab in tabButtons do
+		tab.BackgroundColor3 = if id == selectedEgg then Color3.fromRGB(70, 160, 255) else DARK
+	end
+
+	local total, found = 0, 0
+	for puffId in Config.Puffs do
+		total += 1
+		if player:GetAttribute("Found_" .. puffId) then
+			found += 1
+		end
+	end
+	totalText.Text = "Found " .. found .. "/" .. total
+end
+
+------------------------------------------------------------------
+-- Eggs window: what each egg can give you
+------------------------------------------------------------------
+local _, eggsBody = makeWindow("Eggs", Color3.fromRGB(255, 150, 60))
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	Padding = UDim.new(0, 12),
+	Parent = eggsBody,
+})
+for _, egg in Config.Eggs do
+	local column = new("Frame", {
+		Size = UDim2.new(1 / #Config.Eggs, -8, 1, 0),
+		BackgroundColor3 = DARK,
+		Parent = eggsBody,
+	}, { corner(14) })
+	text({ Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 40), Text = egg.name, Parent = column })
+	text({
+		Position = UDim2.fromOffset(8, 50),
+		Size = UDim2.new(1, -16, 0, 32),
+		TextColor3 = Color3.fromRGB(255, 225, 70),
+		Text = Format.Short(egg.price) .. " coins",
+		Parent = column,
+	})
+	local total = 0
+	for _, weight in egg.odds do
+		total += weight
+	end
+	for i, puffId in Config.EggPuffs(egg) do
+		local info = Config.Puffs[puffId]
+		local percent = math.floor(egg.odds[puffId] / total * 1000 + 0.5) / 10
+		text({
+			Position = UDim2.fromOffset(12, 92 + (i - 1) * 40),
+			Size = UDim2.new(1, -24, 0, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Config.RarityColors[info.rarity],
+			Text = info.name .. "  " .. percent .. "%",
+			Parent = column,
+		})
+	end
+	text({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -8),
+		Size = UDim2.new(1, -16, 0, 50),
+		TextColor3 = Color3.fromRGB(200, 210, 255),
+		Text = "Hatch it on your island!",
+		Parent = column,
+	})
+end
+
+------------------------------------------------------------------
+-- Menu buttons on the left
+------------------------------------------------------------------
+local menu = new("Frame", {
+	Name = "Menu",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(0, 16, 0.45, 0),
+	Size = UDim2.fromOffset(220, 260),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, { new("UIListLayout", { Padding = UDim.new(0, 12) }) })
+fitScale(new("UIScale", { Parent = menu }))
+
+local menuButtons = {
+	{ title = "Shop", color = Color3.fromRGB(70, 200, 90) },
+	{ title = "Puff Index", color = Color3.fromRGB(70, 160, 255) },
+	{ title = "Eggs", color = Color3.fromRGB(255, 150, 60) },
+}
+for _, entry in menuButtons do
+	button({
+		Size = UDim2.fromOffset(220, 72),
+		BackgroundColor3 = entry.color,
+		Text = entry.title,
+		Parent = menu,
+	}, function()
+		toggleWindow(entry.title)
+		refreshShop()
+		refreshIndex()
+	end)
+end
+
+------------------------------------------------------------------
+-- Keep everything up to date
+------------------------------------------------------------------
+function Hud.Start()
+	player.AttributeChanged:Connect(function()
+		refreshStats()
+		if windows["Shop"].Visible then
+			refreshShop()
+		end
+		if windows["Puff Index"].Visible then
+			refreshIndex()
+		end
+	end)
+	task.spawn(function()
+		local leaderstats = player:WaitForChild("leaderstats")
+		leaderstats:WaitForChild("Coins").Changed:Connect(function()
+			if windows["Shop"].Visible then
+				refreshShop()
+			end
+		end)
+	end)
+	refreshStats()
+	refreshShop()
+	refreshIndex()
+end
+
+return Hud

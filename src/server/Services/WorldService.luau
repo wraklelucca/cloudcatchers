@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 
 local WorldService = {}
 WorldService.Islands = {}
@@ -253,10 +254,20 @@ local function buildIsland(index: number, angle: number)
 			CanCollide = false,
 		})
 		local label = invisiblePart(model, onTop(x, -18, 8))
-		WorldService.MakeLabel(label, egg.name .. "\n" .. egg.price .. " coins", UDim2.fromOffset(140, 50), 60)
+		WorldService.MakeLabel(
+			label,
+			egg.name .. "\n" .. Format.Short(egg.price) .. " coins",
+			UDim2.fromOffset(140, 50),
+			60
+		)
 
-		local prompt =
-			WorldService.MakePrompt(pedestal, "Hatch", "Hatch", egg.name .. " (" .. egg.price .. ")", "Owner")
+		local prompt = WorldService.MakePrompt(
+			pedestal,
+			"Hatch",
+			"Hatch",
+			egg.name .. " (" .. Format.Short(egg.price) .. ")",
+			"Owner"
+		)
 		prompt:SetAttribute("EggId", egg.id)
 		table.insert(island.ownerPrompts, prompt)
 	end

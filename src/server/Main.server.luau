@@ -13,6 +13,7 @@ local World = require(Services:WaitForChild("WorldService"))
 local Puffs = require(Services:WaitForChild("PuffService"))
 local Steal = require(Services:WaitForChild("StealService"))
 local Bonk = require(Services:WaitForChild("BonkService"))
+local Progress = require(Services:WaitForChild("ProgressService"))
 
 -- We spawn characters ourselves, after the player's island is ready.
 Players.CharacterAutoLoads = false
@@ -22,6 +23,11 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
+for _, name in { "BuyUpgrade", "ClaimIndex" } do
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = name
+	remote.Parent = remotes
+end
 remotes.Parent = ReplicatedStorage
 
 local ctx = {
@@ -30,6 +36,7 @@ local ctx = {
 	Puffs = Puffs,
 	Steal = Steal,
 	Bonk = Bonk,
+	Progress = Progress,
 }
 
 function ctx.Notify(player: Player, text: string, color: Color3?)
@@ -43,6 +50,7 @@ World.Init(ctx)
 Puffs.Init(ctx)
 Steal.Init(ctx)
 Bonk.Init(ctx)
+Progress.Init(ctx)
 Data.StartAutosave()
 
 local function spawnCharacter(player: Player)
@@ -57,6 +65,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		task.wait(3)
 		spawnCharacter(player)
 	end)
+	Progress.ApplySpeed(player)
 	Bonk.HookCharacter(player)
 end
 
@@ -67,6 +76,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	Data.CreateLeaderstats(player)
+	Progress.LoadPlayer(player)
 
 	local island = World.Claim(player)
 	if island then
@@ -94,6 +104,7 @@ end
 local function onPlayerRemoving(player: Player)
 	Steal.OnPlayerRemoving(player)
 	Bonk.OnPlayerRemoving(player)
+	Progress.OnPlayerRemoving(player)
 	Puffs.UnloadPlayer(player)
 	World.Release(player)
 	Data.Save(player)

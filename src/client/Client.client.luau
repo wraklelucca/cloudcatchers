@@ -9,6 +9,10 @@ local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 
+-- Coins, speed, Shop, Index and Eggs windows
+local Hud = require(script.Parent:WaitForChild("Hud"))
+Hud.Start()
+
 ------------------------------------------------------------------
 -- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
 --    (The server still checks everything, this is only what you see.)

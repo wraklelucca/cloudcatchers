@@ -20,6 +20,9 @@ local function defaultData()
 		coins = Config.StartingCoins,
 		steals = 0,
 		puffs = { { slot = 1, id = Config.StarterPuff } },
+		upgrades = {}, -- [upgradeId] = level
+		discovered = {}, -- [puffId] = true
+		claimed = {}, -- [eggId] = true once the Index reward was collected
 	}
 end
 
@@ -78,8 +81,10 @@ function DataService.Load(player: Player)
 			data[key] = value
 		end
 	end
-	if type(data.puffs) ~= "table" then
-		data.puffs = {}
+	for _, key in { "puffs", "upgrades", "discovered", "claimed" } do
+		if type(data[key]) ~= "table" then
+			data[key] = {}
+		end
 	end
 
 	profiles[player] = data

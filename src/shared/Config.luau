@@ -18,7 +18,7 @@ Config.SellMultiplier = 20 -- a Puff sells for (income per second x this)
 
 -- Movement
 Config.NormalWalkSpeed = 16
-Config.CarryWalkSpeed = 11 -- thieves are slower while carrying a Puff
+Config.CarrySpeedFactor = 0.7 -- thieves walk at 70% speed while carrying a Puff
 
 -- Bonk Bat
 Config.BonkRange = 10
@@ -117,6 +117,60 @@ Config.Eggs = {
 		odds = { Bubble = 40, Storm = 40, Rainbow = 17, Golden = 3 },
 	},
 }
+
+-- Upgrades sold in the Shop. Each level costs baseCost x growth^level.
+Config.Upgrades = {
+	{
+		id = "Speed",
+		name = "Speed",
+		description = "Walk faster, and escape faster with snatched Puffs.",
+		maxLevel = 15,
+		baseCost = 100,
+		growth = 2.1,
+		perLevel = 2, -- extra walk speed per level
+	},
+	{
+		id = "Bonk",
+		name = "Bonk Power",
+		description = "Your Bonk Bat knocks people farther.",
+		maxLevel = 10,
+		baseCost = 250,
+		growth = 2.3,
+		perLevel = 15, -- extra push per level
+	},
+}
+
+-- Coins you get for finding every Puff from an egg (shown in the Index).
+Config.IndexRewards = {
+	Cloud = 500,
+	Sky = 15000,
+	Star = 250000,
+}
+
+function Config.GetUpgrade(id: string)
+	for _, upgrade in Config.Upgrades do
+		if upgrade.id == id then
+			return upgrade
+		end
+	end
+	return nil
+end
+
+function Config.UpgradeCost(upgrade, level: number): number
+	return math.floor(upgrade.baseCost * upgrade.growth ^ level)
+end
+
+-- Puffs an egg can give, sorted from most to least likely.
+function Config.EggPuffs(egg)
+	local list = {}
+	for id in egg.odds do
+		table.insert(list, id)
+	end
+	table.sort(list, function(a, b)
+		return egg.odds[a] > egg.odds[b]
+	end)
+	return list
+end
 
 function Config.GetEgg(id: string)
 	for _, egg in Config.Eggs do
