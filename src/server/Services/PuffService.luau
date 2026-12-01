@@ -5,12 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local PuffModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PuffModel"))
 
 local PuffService = {}
 
 local ctx
 local placed = {} -- [Player] = { [slot] = Model } for Puffs sitting on a pad
 local random = Random.new()
+local lastHatch = {} -- [Player] = time of last hatch
 
 local function findEntry(data, slot: number)
 	for index, entry in data.puffs do
@@ -19,13 +21,6 @@ local function findEntry(data, slot: number)
 		end
 	end
 	return nil, nil
-end
-
-local function weldTo(base: BasePart, part: BasePart)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = base
-	weld.Part1 = part
-	weld.Parent = part
 end
 
 local function addLabel(parent: Instance, text: string, color: Color3, positionY: number)
@@ -44,69 +39,12 @@ end
 function PuffService.CreateModel(id: string)
 	local info = Config.Puffs[id]
 	local size = info.size
-	local material = info.material or Enum.Material.SmoothPlastic
-
-	local model = Instance.new("Model")
-	model.Name = info.name
-	model:SetAttribute("PuffId", id)
-
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.one * size
-	body.Color = info.color
-	body.Material = material
-	body.Anchored = true
-	body.CanCollide = false
-	body.Massless = true
-	body.TopSurface = Enum.SurfaceType.Smooth
-	body.BottomSurface = Enum.SurfaceType.Smooth
-	body.Parent = model
-	model.PrimaryPart = body
-
-	local function addBall(name: string, ballSize: number, color: Color3, offset: CFrame, ballMaterial: Enum.Material?)
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Shape = Enum.PartType.Ball
-		part.Size = Vector3.one * ballSize
-		part.Color = color
-		part.Material = ballMaterial or Enum.Material.SmoothPlastic
-		part.Anchored = false
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Massless = true
-		part.CFrame = body.CFrame * offset
-		weldTo(body, part)
-		part.Parent = model
-	end
-
-	-- Fluffy cloud sides
-	addBall("FluffLeft", size * 0.7, info.color, CFrame.new(-size * 0.45, -size * 0.15, 0.1), material)
-	addBall("FluffRight", size * 0.7, info.color, CFrame.new(size * 0.45, -size * 0.15, 0.1), material)
-	-- Face (the front is local -Z)
-	local black = Color3.fromRGB(25, 25, 35)
-	local pink = Color3.fromRGB(255, 150, 170)
-	addBall("EyeLeft", size * 0.18, black, CFrame.new(-size * 0.17, size * 0.1, -size * 0.45))
-	addBall("EyeRight", size * 0.18, black, CFrame.new(size * 0.17, size * 0.1, -size * 0.45))
-	addBall("CheekLeft", size * 0.14, pink, CFrame.new(-size * 0.3, -size * 0.07, -size * 0.4))
-	addBall("CheekRight", size * 0.14, pink, CFrame.new(size * 0.3, -size * 0.07, -size * 0.4))
-
-	if info.sparkle then
-		local sparkles = Instance.new("ParticleEmitter")
-		sparkles.Color = ColorSequence.new(info.sparkle)
-		sparkles.LightEmission = 1
-		sparkles.Rate = 8
-		sparkles.Lifetime = NumberRange.new(0.8, 1.4)
-		sparkles.Speed = NumberRange.new(1, 3)
-		sparkles.SpreadAngle = Vector2.new(180, 180)
-		sparkles.Size = NumberSequence.new(0.35, 0)
-		sparkles.Parent = body
-	end
+	local model = PuffModel.Build(id)
+	local body = model.PrimaryPart
 
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(170, 46)
-	gui.StudsOffset = Vector3.new(0, size / 2 + 1.6, 0)
+	gui.StudsOffset = Vector3.new(0, size + 1.4, 0)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
 	gui.Parent = body
@@ -268,6 +206,7 @@ function PuffService.LoadPlayer(player: Player)
 end
 
 function PuffService.UnloadPlayer(player: Player)
+	lastHatch[player] = nil
 	local slots = placed[player]
 	if slots then
 		for _, model in slots do
@@ -321,11 +260,32 @@ function PuffService.Hatch(player: Player, eggId: string)
 		return
 	end
 
+	local now = os.clock()
+	if now - (lastHatch[player] or 0) < 1.2 then
+		return
+	end
+	lastHatch[player] = now
+
 	ctx.Data.AddCoins(player, -egg.price)
 	local id = rollPuff(egg.odds)
+	local isNew = not data.discovered[id]
+	ctx.Progress.Discover(player, id, true) -- the hatch animation shows "NEW!" instead of a message
 	PuffService.AddPuff(player, id)
 	local info = Config.Puffs[id]
-	ctx.Notify(player, "You hatched a " .. info.name .. " (" .. info.rarity .. ")!", Config.RarityColors[info.rarity])
+	-- The hatch animation plays on the player's screen.
+	ctx.Remotes.Hatched:FireClient(player, egg.id, id, isNew)
+
+	-- Tell everyone about the really rare ones.
+	local rank = table.find(Config.RarityOrder, info.rarity) or 1
+	if rank >= 5 then
+		for _, other in game:GetService("Players"):GetPlayers() do
+			ctx.Notify(
+				other,
+				player.DisplayName .. " hatched a " .. info.rarity .. " " .. info.name .. "!",
+				Config.RarityColors[info.rarity]
+			)
+		end
+	end
 end
 
 function PuffService.Sell(player: Player, slot: number)

@@ -312,7 +312,7 @@ local function buildIsland(index: number, angle: number)
 
 	-- Name sign
 	local signAnchor = invisiblePart(model, onTop(0, 14, 16))
-	island.sign = WorldService.MakeLabel(signAnchor, "Free Island", UDim2.fromOffset(320, 60), 300)
+	island.sign = WorldService.MakeLabel(signAnchor, "", UDim2.fromOffset(320, 60), 300)
 
 	-- Bridge from the hub to the front of this island
 	local hubEdge = outward * (Config.HubRadius - 2) + Vector3.new(0, Config.SkyHeight + 1.5, 0)
@@ -369,30 +369,151 @@ local function buildPublicEgg(parent: Instance, egg, cframe: CFrame)
 	return eggPart, label
 end
 
--- Ember Clouds: a volcanic cloud world past the islands, behind a gate you unlock with coins.
-local function buildEmberZone()
-	local zone = Config.Zones.Ember
-	local angle = math.pi / Config.MaxIslands -- halfway between island 1 and island 2
+-- What each world looks like.
+local THEMES = {
+	Ember = {
+		ground = Color3.fromRGB(70, 60, 65),
+		groundMaterial = Enum.Material.Basalt,
+		cloud = Color3.fromRGB(55, 45, 50),
+		detail = Color3.fromRGB(255, 110, 30),
+		particle = Color3.fromRGB(255, 140, 50),
+		gate = Color3.fromRGB(255, 120, 40),
+	},
+	Frost = {
+		ground = Color3.fromRGB(225, 240, 255),
+		groundMaterial = Enum.Material.Snow,
+		cloud = Color3.fromRGB(200, 225, 250),
+		detail = Color3.fromRGB(130, 210, 255),
+		particle = Color3.fromRGB(255, 255, 255),
+		gate = Color3.fromRGB(120, 210, 255),
+	},
+	Candy = {
+		ground = Color3.fromRGB(255, 205, 225),
+		groundMaterial = Enum.Material.SmoothPlastic,
+		cloud = Color3.fromRGB(255, 170, 210),
+		detail = Color3.fromRGB(255, 90, 160),
+		particle = Color3.fromRGB(255, 230, 120),
+		gate = Color3.fromRGB(255, 100, 190),
+	},
+	Cosmic = {
+		ground = Color3.fromRGB(40, 30, 70),
+		groundMaterial = Enum.Material.Slate,
+		cloud = Color3.fromRGB(70, 40, 120),
+		detail = Color3.fromRGB(150, 110, 255),
+		particle = Color3.fromRGB(200, 180, 255),
+		gate = Color3.fromRGB(170, 100, 255),
+	},
+}
+
+-- Decorations that make each world feel different.
+local function decorate(model: Model, theme: string, cframe: CFrame, radius: number, colors)
+	local function at(x: number, z: number, y: number)
+		return cframe * CFrame.new(x, 2 + y, z)
+	end
+	for i = 1, 9 do
+		local a = i * 0.7
+		local d = 16 + (i * 7) % (radius - 22)
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		if theme == "Ember" then
+			newPart(model, {
+				Name = "LavaCrack",
+				Size = Vector3.new(1.5, 0.3, 10 + (i % 3) * 4),
+				CFrame = at(x, z, 0.1) * CFrame.Angles(0, a, 0),
+				Color = colors.detail,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+		elseif theme == "Frost" then
+			local h = 6 + (i % 3) * 3
+			newPart(model, {
+				Name = "IceCrystal",
+				Size = Vector3.new(2.5, h, 2.5),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0.2 * (i % 2), a, 0.15),
+				Color = colors.detail,
+				Material = Enum.Material.Ice,
+				Transparency = 0.2,
+			})
+		elseif theme == "Candy" then
+			local h = 8 + (i % 3) * 2
+			newPart(model, {
+				Name = "CandyStick",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(h, 0.8, 0.8),
+				CFrame = at(x, z, h / 2) * CFrame.Angles(0, 0, math.rad(90)),
+				Color = Color3.fromRGB(255, 255, 255),
+			})
+			newPart(model, {
+				Name = "Lollipop",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.8, 5, 5),
+				CFrame = at(x, z, h + 2) * CFrame.Angles(0, a, 0),
+				Color = if i % 2 == 0 then colors.detail else Color3.fromRGB(120, 220, 255),
+			})
+		elseif theme == "Cosmic" then
+			local orb = newPart(model, {
+				Name = "FloatingStar",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * (1.5 + (i % 3)),
+				CFrame = at(x, z, 8 + (i % 4) * 3),
+				Color = colors.particle,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
+			local light = Instance.new("PointLight")
+			light.Color = colors.detail
+			light.Range = 12
+			light.Parent = orb
+		end
+	end
+
+	-- A big landmark at the back of the world, with drifting particles
+	local landmark = newPart(model, {
+		Name = "Landmark",
+		Size = Vector3.new(26, 18, 26),
+		CFrame = at(0, radius - 24, 9),
+		Color = colors.cloud,
+		Material = colors.groundMaterial,
+	})
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(1, 1.3, 1)
+	mesh.Parent = landmark
+	local particles = Instance.new("ParticleEmitter")
+	particles.Color = ColorSequence.new(colors.particle)
+	particles.LightEmission = 1
+	particles.Rate = 20
+	particles.Lifetime = NumberRange.new(2, 4)
+	particles.Speed = NumberRange.new(6, 12)
+	particles.SpreadAngle = Vector2.new(30, 30)
+	particles.EmissionDirection = Enum.NormalId.Top
+	particles.Size = NumberSequence.new(0.6, 0)
+	particles.Parent = landmark
+end
+
+-- A world past the islands, behind a gate you unlock with coins.
+local function buildZone(zoneId: string)
+	local zone = Config.Zones[zoneId]
+	local colors = THEMES[zone.theme]
+	local angle = math.rad(zone.angle)
 	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
 	local radius = 55
 	local center = outward * 290 + Vector3.new(0, Config.SkyHeight, 0)
 	local cframe = CFrame.lookAt(center, Vector3.new(0, Config.SkyHeight, 0))
 
 	local model = Instance.new("Model")
-	model.Name = "EmberClouds"
+	model.Name = zone.name
 	model.Parent = worldFolder
 
-	local ash = Color3.fromRGB(70, 60, 65)
-	flatDisc(model, cframe, radius, 4, { Name = "Ground", Color = ash, Material = Enum.Material.Basalt })
-	for i = 1, 10 do
-		local a = (i / 10) * math.pi * 2
+	flatDisc(model, cframe, radius, 4, { Name = "Ground", Color = colors.ground, Material = colors.groundMaterial })
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 2
 		local size = radius * (0.45 + 0.12 * (i % 2))
 		local distance = radius * (0.45 + 0.15 * (i % 3))
 		newPart(model, {
-			Name = "SmokeCloud",
+			Name = "Cloud",
 			Shape = Enum.PartType.Ball,
 			Size = Vector3.one * size,
-			Color = Color3.fromRGB(55, 45, 50),
+			Color = colors.cloud,
 			CanCollide = false,
 			CanQuery = false,
 			CanTouch = false,
@@ -400,53 +521,21 @@ local function buildEmberZone()
 			CFrame = cframe * CFrame.new(math.cos(a) * distance, -size * 0.5 - 1, math.sin(a) * distance),
 		})
 	end
-	-- Glowing lava cracks
-	for i = 1, 7 do
-		local a = i * 0.9
-		local distance = 12 + (i * 5) % 30
-		newPart(model, {
-			Name = "LavaCrack",
-			Size = Vector3.new(1.5, 0.3, 10 + (i % 3) * 4),
-			CFrame = cframe * CFrame.new(math.cos(a) * distance, 2.1, math.sin(a) * distance) * CFrame.Angles(0, a, 0),
-			Color = Color3.fromRGB(255, 110, 30),
-			Material = Enum.Material.Neon,
-			CanCollide = false,
-		})
-	end
-	-- Little volcano at the back that puffs out embers
-	local cone = newPart(model, {
-		Name = "Volcano",
-		Size = Vector3.new(26, 18, 26),
-		CFrame = cframe * CFrame.new(0, 11, 30),
-		Color = ash,
-		Material = Enum.Material.Basalt,
-	})
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Scale = Vector3.new(1, 1.2, 1)
-	mesh.Parent = cone
-	local embers = Instance.new("ParticleEmitter")
-	embers.Color = ColorSequence.new(Color3.fromRGB(255, 160, 60), Color3.fromRGB(255, 60, 20))
-	embers.LightEmission = 1
-	embers.Rate = 25
-	embers.Lifetime = NumberRange.new(2, 4)
-	embers.Speed = NumberRange.new(8, 16)
-	embers.SpreadAngle = Vector2.new(25, 25)
-	embers.EmissionDirection = Enum.NormalId.Top
-	embers.Size = NumberSequence.new(0.6, 0)
-	embers.Parent = cone
+	decorate(model, zone.theme, cframe, radius, colors)
 
-	local sign = invisiblePart(model, cframe * CFrame.new(0, 34, 30))
+	local sign = invisiblePart(model, cframe * CFrame.new(0, 36, radius - 24))
 	WorldService.MakeLabel(sign, zone.name:upper(), UDim2.fromOffset(420, 80), 500)
 
-	local ember = nil
+	-- This world's eggs, side by side
+	local zoneEggs = {}
 	for _, egg in Config.Eggs do
-		if egg.zone == "Ember" then
-			ember = egg
+		if egg.zone == zoneId then
+			table.insert(zoneEggs, egg)
 		end
 	end
-	if ember then
-		buildPublicEgg(model, ember, cframe * CFrame.new(0, 2, 0))
+	for i, egg in zoneEggs do
+		local x = (i - (#zoneEggs + 1) / 2) * 16
+		buildPublicEgg(model, egg, cframe * CFrame.new(x, 2, 0))
 	end
 
 	-- Bridge from the hub, with a glowing gate at the start
@@ -456,14 +545,13 @@ local function buildEmberZone()
 
 	local gatePosition = outward * (Config.HubRadius + 6) + Vector3.new(0, Config.SkyHeight + 8, 0)
 	local gate = newPart(worldFolder, {
-		Name = "EmberGate",
+		Name = zone.name .. " Gate",
 		Size = Vector3.new(12, 12, 1),
 		CFrame = CFrame.lookAt(gatePosition, gatePosition + outward),
-		Color = Color3.fromRGB(255, 120, 40),
+		Color = colors.gate,
 		Material = Enum.Material.ForceField,
-		Transparency = 0,
 	})
-	gate:SetAttribute("ZoneGate", "Ember")
+	gate:SetAttribute("ZoneGate", zoneId)
 	local gateLabel = invisiblePart(worldFolder, gate.CFrame * CFrame.new(0, 9, 0))
 	WorldService.MakeLabel(
 		gateLabel,
@@ -473,7 +561,40 @@ local function buildEmberZone()
 	)
 	local prompt = WorldService.MakePrompt(gate, "Unlock", "Unlock", zone.name, "Everyone")
 	prompt.HoldDuration = 0.6
-	prompt:SetAttribute("ZoneId", "Ember")
+	prompt:SetAttribute("ZoneId", zoneId)
+end
+
+-- A soft sea of clouds far below, so you never see an empty void.
+local function buildCloudSea()
+	local seaY = Config.SkyHeight - 170
+	newPart(worldFolder, {
+		Name = "CloudSea",
+		Size = Vector3.new(2048, 2, 2048),
+		CFrame = CFrame.new(0, seaY, 0),
+		Color = Color3.fromRGB(235, 242, 255),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	local random = Random.new(7)
+	for _ = 1, 70 do
+		local a = random:NextNumber() * math.pi * 2
+		local d = random:NextNumber(60, 900)
+		local size = random:NextNumber(50, 140)
+		newPart(worldFolder, {
+			Name = "SeaCloud",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(size * 1.6, size * 0.6, size),
+			CFrame = CFrame.new(math.cos(a) * d, seaY + random:NextNumber(0, 40), math.sin(a) * d),
+			Color = Color3.fromRGB(250, 252, 255),
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+		})
+	end
 end
 
 -- The Moon Egg on the hub: it only glows (and works) at night.
@@ -481,7 +602,7 @@ local moonEgg: BasePart? = nil
 local function buildMoonAltar()
 	for _, egg in Config.Eggs do
 		if egg.nightOnly then
-			local angle = math.pi + math.pi / Config.MaxIslands -- between two bridges
+			local angle = math.rad(157.5) -- between two bridges
 			local position = Vector3.new(math.cos(angle) * 17, Config.SkyHeight + 2, math.sin(angle) * 17)
 			moonEgg = buildPublicEgg(worldFolder, egg, CFrame.lookAt(position, Vector3.new(0, position.Y, 0)))
 		end
@@ -525,6 +646,14 @@ local function startDayNight()
 end
 
 function WorldService.Init(_ctx)
+	-- Remove the template's grey floor and spawn: this game happens in the sky.
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local leftover = Workspace:FindFirstChild(name)
+		if leftover then
+			leftover:Destroy()
+		end
+	end
+
 	worldFolder = Instance.new("Folder")
 	worldFolder.Name = "World"
 	worldFolder.Parent = Workspace
@@ -534,8 +663,11 @@ function WorldService.Init(_ctx)
 	for index = 1, Config.MaxIslands do
 		buildIsland(index, (index - 1) / Config.MaxIslands * math.pi * 2)
 	end
-	buildEmberZone()
+	for zoneId in Config.Zones do
+		buildZone(zoneId)
+	end
 	buildMoonAltar()
+	buildCloudSea()
 	startDayNight()
 end
 
@@ -565,7 +697,7 @@ function WorldService.Release(player: Player)
 	island.lockReadyAt = 0
 	island.lockToken += 1
 	WorldService.SetLocked(island, false)
-	island.sign.Text = "Free Island"
+	island.sign.Text = ""
 	island.model:SetAttribute("OwnerId", 0)
 	for _, prompt in island.ownerPrompts do
 		prompt:SetAttribute("OwnerId", 0)

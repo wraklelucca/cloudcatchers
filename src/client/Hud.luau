@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local PuffModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PuffModel"))
 
 local Hud = {}
 
@@ -346,11 +347,15 @@ end
 local _, indexBody = makeWindow("Puff Index", Color3.fromRGB(70, 160, 255))
 local selectedEgg = Config.Eggs[1].id
 
-local tabs = new("Frame", {
+local tabs = new("ScrollingFrame", {
 	Size = UDim2.new(0, 170, 1, -60),
 	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	Parent = indexBody,
-}, { new("UIListLayout", { Padding = UDim.new(0, 10) }) })
+}, { new("UIListLayout", { Padding = UDim.new(0, 8) }) })
 
 local grid = new("Frame", {
 	Position = UDim2.fromOffset(186, 0),
@@ -359,7 +364,7 @@ local grid = new("Frame", {
 	Parent = indexBody,
 }, {
 	new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(128, 150),
+		CellSize = UDim2.fromOffset(112, 140),
 		CellPadding = UDim2.fromOffset(12, 12),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}),
@@ -409,26 +414,25 @@ local function puffCard(puffId: string, found: boolean, order: number)
 		Parent = grid,
 	}, { corner(14), stroke(Color3.fromRGB(20, 20, 40), 3) })
 
-	-- A simple drawn Puff: round body with eyes (a dark shape if not found yet)
-	local bodyColor = if found then info.color else Color3.fromRGB(10, 10, 20)
-	local body = new("Frame", {
+	-- The real 3D Puff (a black shape if you haven't found it yet)
+	local view = new("ViewportFrame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 34),
-		Size = UDim2.fromOffset(70, 60),
-		BackgroundColor3 = bodyColor,
+		Position = UDim2.new(0.5, 0, 0, 28),
+		Size = UDim2.fromOffset(92, 64),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(200, 200, 210),
+		LightDirection = Vector3.new(-1, -1, -1),
 		Parent = card,
-	}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-	if found then
-		for _, x in { 0.3, 0.7 } do
-			new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(x, 0.42),
-				Size = UDim2.fromOffset(10, 12),
-				BackgroundColor3 = Color3.fromRGB(25, 25, 35),
-				Parent = body,
-			}, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-		end
-	end
+	})
+	local camera = new("Camera", {
+		FieldOfView = 40,
+		CFrame = CFrame.lookAt(Vector3.new(0, 0.8, -info.size * 3.6), Vector3.new(0, 0.2, 0)),
+		Parent = view,
+	})
+	view.CurrentCamera = camera
+	local model = PuffModel.Build(puffId, not found)
+	model:PivotTo(CFrame.Angles(0, 0.4, 0))
+	model.Parent = view
 
 	text({
 		Position = UDim2.fromOffset(4, 4),
@@ -456,7 +460,7 @@ local refreshIndex
 
 for _, egg in Config.Eggs do
 	tabButtons[egg.id] = button({
-		Size = UDim2.new(1, 0, 0, 54),
+		Size = UDim2.new(1, -10, 0, 48),
 		BackgroundColor3 = DARK,
 		Text = egg.name,
 		Parent = tabs,
@@ -516,15 +520,25 @@ end
 ------------------------------------------------------------------
 -- Eggs window: what each egg can give you
 ------------------------------------------------------------------
-local _, eggsBody = makeWindow("Eggs", Color3.fromRGB(255, 150, 60))
-new("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	Padding = UDim.new(0, 12),
-	Parent = eggsBody,
+local _, eggsFrame = makeWindow("Eggs", Color3.fromRGB(255, 150, 60))
+local eggsBody = new("ScrollingFrame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 8,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	Parent = eggsFrame,
+}, {
+	new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(255, 330),
+		CellPadding = UDim2.fromOffset(12, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
 })
-for _, egg in Config.Eggs do
+for order, egg in Config.Eggs do
 	local column = new("Frame", {
-		Size = UDim2.new(1 / #Config.Eggs, -8, 1, 0),
+		LayoutOrder = order,
 		BackgroundColor3 = DARK,
 		Parent = eggsBody,
 	}, { corner(14) })
@@ -544,8 +558,8 @@ for _, egg in Config.Eggs do
 		local info = Config.Puffs[puffId]
 		local percent = math.floor(egg.odds[puffId] / total * 1000 + 0.5) / 10
 		text({
-			Position = UDim2.fromOffset(12, 92 + (i - 1) * 40),
-			Size = UDim2.new(1, -24, 0, 34),
+			Position = UDim2.fromOffset(12, 90 + (i - 1) * 36),
+			Size = UDim2.new(1, -24, 0, 30),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Config.RarityColors[info.rarity],
 			Text = info.name .. "  " .. percent .. "%",

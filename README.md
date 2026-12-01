@@ -15,23 +15,11 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 - **Puff Index** button: see which Puffs you've found from each egg. Find them all to claim a coin reward.
 - **Eggs** button: see the odds for every egg.
 - **Day and night**: every 4 minutes night falls for 2 minutes. At night Puffs earn **2x coins** and the **Moon Egg** in the middle hub wakes up.
-- **Ember Clouds**: a volcanic world past the islands. Unlock its gate for 25K coins to hatch the Ember Egg.
+- **Worlds**: Ember Clouds (25K), Frost Clouds (600K), Candy Clouds (15M) and Cosmic Clouds (400M). Unlock a gate to hatch that world's two eggs.
 
-| Puff | Rarity | Coins per second |
-| --- | --- | --- |
-| Fluff Puff | Common | 1 |
-| Sunny Puff | Uncommon | 4 |
-| Bubble Puff | Rare | 12 |
-| Storm Puff | Epic | 35 |
-| Rainbow Puff | Legendary | 100 |
-| Golden Puff | Mythic | 300 |
-| Moon Puff (night) | Epic | 60 |
-| Comet Puff (night) | Legendary | 200 |
-| Nebula Puff (night) | Mythic | 700 |
-| Ash Puff (Ember) | Rare | 25 |
-| Magma Puff (Ember) | Epic | 80 |
-| Blaze Puff (Ember) | Legendary | 250 |
-| Inferno Puff (Ember) | Mythic | 900 |
+There are **60 Puffs** in 12 eggs across 5 places (your island, the night-only Moon Egg, and 4 worlds: Ember, Frost, Candy and Cosmic Clouds). Every Puff has its own look: ears, horns, wings, crowns, halos, flames and more. The full list is in `src/shared/Config.luau`.
+
+Hold **Shift** to run (phones get a Run button).
 
 ## Open it in Roblox Studio (easy way)
 

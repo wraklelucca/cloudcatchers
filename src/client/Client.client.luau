@@ -12,6 +12,49 @@ local player = Players.LocalPlayer
 -- Coins, speed, Shop, Index and Eggs windows
 local Hud = require(script.Parent:WaitForChild("Hud"))
 Hud.Start()
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+
+local remoteFolder = ReplicatedStorage:WaitForChild("Remotes")
+
+-- Hatch animation when the server says you hatched something
+remoteFolder:WaitForChild("Hatched").OnClientEvent:Connect(function(eggId, puffId, isNew)
+	task.spawn(Effects.QueueHatch, eggId, puffId, isNew)
+end)
+
+-- "+coins" pop-ups whenever your coins go up
+task.spawn(function()
+	local coins = player:WaitForChild("leaderstats"):WaitForChild("Coins")
+	local last = coins.Value
+	coins.Changed:Connect(function(value)
+		if value > last then
+			Effects.CoinPop(value - last)
+		end
+		last = value
+	end)
+end)
+
+-- Run: hold Shift on a keyboard, or press the Run button on a phone
+local sprinting = false
+local function setSprint(on: boolean)
+	if on ~= sprinting then
+		sprinting = on
+		remoteFolder.Sprint:FireServer(on)
+	end
+end
+ContextActionService:BindAction("Run", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		setSprint(if UserInputService.TouchEnabled then not sprinting else true)
+	elseif state == Enum.UserInputState.End and not UserInputService.TouchEnabled then
+		setSprint(false)
+	end
+	return Enum.ContextActionResult.Sink
+end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+ContextActionService:SetTitle("Run", "Run")
+player.CharacterAdded:Connect(function()
+	sprinting = false
+end)
 
 ------------------------------------------------------------------
 -- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
@@ -198,8 +241,11 @@ RunService.RenderStepped:Connect(function()
 	local t = os.clock()
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
-			local height = math.sin(t * 2 + info.phase) * 0.4
-			model:PivotTo(info.base * CFrame.new(0, height, 0) * CFrame.Angles(0, math.sin(t + info.phase) * 0.15, 0))
+			-- Little hops with a happy wiggle, and a lean as they land
+			local hop = math.abs(math.sin(t * 2.6 + info.phase))
+			local wiggle = math.sin(t * 1.3 + info.phase) * 0.35
+			local lean = math.cos(t * 5.2 + info.phase * 2) * 0.08
+			model:PivotTo(info.base * CFrame.new(0, hop * 1.1, 0) * CFrame.Angles(lean, wiggle, 0))
 		else
 			bobbing[model] = nil
 		end

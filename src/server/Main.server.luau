@@ -23,7 +23,7 @@ remotes.Name = "Remotes"
 local notifyEvent = Instance.new("RemoteEvent")
 notifyEvent.Name = "Notify"
 notifyEvent.Parent = remotes
-for _, name in { "BuyUpgrade", "ClaimIndex" } do
+for _, name in { "BuyUpgrade", "ClaimIndex", "Hatched", "Sprint" } do
 	local remote = Instance.new("RemoteEvent")
 	remote.Name = name
 	remote.Parent = remotes
@@ -37,6 +37,7 @@ local ctx = {
 	Steal = Steal,
 	Bonk = Bonk,
 	Progress = Progress,
+	Remotes = remotes,
 }
 
 function ctx.Notify(player: Player, text: string, color: Color3?)
@@ -65,6 +66,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		task.wait(3)
 		spawnCharacter(player)
 	end)
+	player:SetAttribute("Sprinting", false)
 	Progress.ApplySpeed(player)
 	Bonk.HookCharacter(player)
 end

@@ -53,6 +53,9 @@ function ProgressService.ApplySpeed(player: Player)
 		return
 	end
 	local speed = ProgressService.WalkSpeed(player)
+	if player:GetAttribute("Sprinting") then
+		speed *= Config.SprintMultiplier
+	end
 	if ctx.Steal.IsCarrying(player) then
 		speed *= Config.CarrySpeedFactor
 	end
@@ -181,6 +184,13 @@ function ProgressService.Init(context)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	remotes:WaitForChild("BuyUpgrade").OnServerEvent:Connect(ProgressService.BuyUpgrade)
 	remotes:WaitForChild("ClaimIndex").OnServerEvent:Connect(ProgressService.ClaimIndex)
+	remotes:WaitForChild("Sprint").OnServerEvent:Connect(function(player: Player, on: any)
+		if type(on) ~= "boolean" or player:GetAttribute("Sprinting") == on then
+			return
+		end
+		player:SetAttribute("Sprinting", on)
+		ProgressService.ApplySpeed(player)
+	end)
 end
 
 return ProgressService

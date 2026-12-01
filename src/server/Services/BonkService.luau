@@ -15,7 +15,6 @@ local lastSwing = {} -- [Player] = time of last swing
 
 local TOOL_NAME = "Bonk Bat"
 local REST_GRIP = CFrame.new(0, -1.6, 0)
-local SWING_GRIP = CFrame.new(0, -1.6, 0) * CFrame.Angles(math.rad(-80), 0, 0)
 
 local function getAlive(player: Player)
 	local character = player.Character
@@ -62,6 +61,22 @@ local function buildBat()
 	weld.Parent = tip
 	tip.Parent = tool
 
+	-- A swoosh trail behind the bat when you swing
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, 1.2, 0)
+	top.Parent = tip
+	local bottom = Instance.new("Attachment")
+	bottom.Position = Vector3.new(0, 0.5, 0)
+	bottom.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = top
+	trail.Attachment1 = bottom
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 150, 220))
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Lifetime = 0.25
+	trail.LightEmission = 0.5
+	trail.Parent = tip
+
 	tool.Parent = StarterPack
 end
 
@@ -91,6 +106,41 @@ local function knockBack(attacker: Player, attackerRoot: BasePart, target: Playe
 		end
 	end)
 
+	-- A puff of cloud and a big "BONK!" where they got hit
+	local burst = Instance.new("Part")
+	burst.Anchored = true
+	burst.CanCollide = false
+	burst.CanQuery = false
+	burst.CanTouch = false
+	burst.Transparency = 1
+	burst.Size = Vector3.one
+	burst.CFrame = root.CFrame
+	burst.Parent = workspace
+	local poof = Instance.new("ParticleEmitter")
+	poof.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+	poof.Size = NumberSequence.new(2, 0)
+	poof.Speed = NumberRange.new(10, 18)
+	poof.SpreadAngle = Vector2.new(180, 180)
+	poof.Lifetime = NumberRange.new(0.3, 0.6)
+	poof.Rate = 0
+	poof.Parent = burst
+	poof:Emit(25)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(160, 60)
+	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.AlwaysOnTop = true
+	gui.Parent = burst
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = "BONK!"
+	label.TextColor3 = Color3.fromRGB(255, 220, 60)
+	label.TextStrokeTransparency = 0
+	label.Parent = gui
+	Debris:AddItem(burst, 1)
+
 	ctx.Steal.OnBonked(target)
 	ctx.Notify(target, "BONK! " .. attacker.DisplayName .. " got you!", Color3.fromRGB(255, 170, 90))
 end
@@ -106,10 +156,12 @@ local function onSwing(player: Player, tool: Tool)
 	end
 	lastSwing[player] = now
 
-	tool.Grip = SWING_GRIP
-	task.delay(0.18, function()
-		tool.Grip = REST_GRIP
-	end)
+	-- Plays the character's built-in sword-slash arm animation.
+	local swing = Instance.new("StringValue")
+	swing.Name = "toolanim"
+	swing.Value = "Slash"
+	swing.Parent = tool
+	Debris:AddItem(swing, 0.5)
 
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
