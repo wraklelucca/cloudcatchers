@@ -790,7 +790,7 @@ local function buildZone(zoneId: string)
 		end
 	end
 	for i, egg in zoneEggs do
-		local x = (i - (#zoneEggs + 1) / 2) * 16
+		local x = (i - (#zoneEggs + 1) / 2) * 26
 		buildPublicEgg(model, egg, cframe * CFrame.new(x, 2, 0))
 	end
 
