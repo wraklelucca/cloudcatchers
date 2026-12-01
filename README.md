@@ -31,7 +31,9 @@ Hold **Shift** to run (phones get a Run button).
 
 The whole world is built by scripts when the game starts, so the place looks empty in edit mode. That's normal.
 
-The Puffs' cloud body is a 3D model made in Blender. It lives in **ReplicatedStorage > PuffMeshes > Body** inside the saved place. If it's missing (for example in a fresh `CloudSnatchers.rbxlx`), Puffs use the older body made of balls.
+The Puffs' cloud body and the island pieces (grass top, floating rock, trees, bushes, boulders) are 3D models made in Blender. They live in **ReplicatedStorage > PuffMeshes** and **ReplicatedStorage > WorldMeshes** inside the saved place. If they're missing (for example in a fresh `CloudSnatchers.rbxlx`), the game uses its older look made of simple parts.
+
+
 
 **Rarity:** Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret, Divine, Celestial. Epic and up glow, Legendary and up have sparkles circling them and a big hatch show, Mythic shifts through rainbow colors, Secret shimmers in purple smoke, Divine shines with rising light, Celestial is rainbow with falling stars.
 

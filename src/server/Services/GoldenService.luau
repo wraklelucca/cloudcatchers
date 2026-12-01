@@ -73,6 +73,10 @@ local function buildModel()
 	local model = PuffModel.Build("GoldenPuff")
 	model.Name = "GoldenPuff"
 	local body = model.PrimaryPart
+	local aura = body:FindFirstChild("Aura")
+	if aura then
+		aura:Destroy() -- the pillar of light is enough glow
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part:GetAttribute("Main") then
 			part.Material = Enum.Material.Foil

@@ -94,7 +94,20 @@ end
 local function refreshGate(gate: BasePart)
 	local open = player:GetAttribute("Unlocked_" .. gate:GetAttribute("ZoneGate")) == true
 	gate.CanCollide = not open -- only on your screen: your character can walk through
-	gate.Transparency = if open then 0.85 else 0
+	gate.Transparency = if open then 1 else 0
+	local swirl = gate:FindFirstChild("Swirl")
+	if swirl and swirl:IsA("ParticleEmitter") then
+		swirl.Enabled = not open
+	end
+	local gui = gate:FindFirstChild("LockLabel")
+	if gui then
+		local title = gui:FindFirstChild("Title")
+		local price = gui:FindFirstChild("Price")
+		if open and title and price then
+			title.Text = string.gsub(title.Text, "🔒", "✅")
+			price.Text = "Open!"
+		end
+	end
 end
 
 local function watch(instance: Instance)

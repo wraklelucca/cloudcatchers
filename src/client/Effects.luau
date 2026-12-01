@@ -404,7 +404,119 @@ local function nearCamera(position: Vector3, distance: number)
 	return (Workspace.CurrentCamera.CFrame.Position - position).Magnitude < distance
 end
 
-function Effects.Play(kind: string, position: Vector3, color: Color3?, size: number?)
+-- The world-unlock cinematic: look at the portal, it shatters, then the
+-- camera flies over the bridge to show off the new world.
+local function playUnlock(zoneId: string)
+	local zone = Config.Zones[zoneId]
+	if not zone then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local angle = math.rad(zone.angle)
+	local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+	local up = Vector3.new(0, 1, 0)
+	local gatePosition = outward * Config.GateDistance + up * (Config.SkyHeight + 10)
+	local zoneCenter = outward * Config.ZoneDistance + up * Config.SkyHeight
+	local color = Config.RarityColors.Legendary
+
+	local function fly(cframe: CFrame, time: number)
+		local tween = TweenService:Create(
+			camera,
+			TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ CFrame = cframe }
+		)
+		tween:Play()
+		tween.Completed:Wait()
+	end
+
+	local previousType = camera.CameraType
+	camera.CameraType = Enum.CameraType.Scriptable
+	fly(CFrame.lookAt(gatePosition - outward * 28 + up * 6, gatePosition), 0.9)
+
+	-- Shatter! Glass shards burst out of the portal
+	for _ = 1, 26 do
+		local shard = Instance.new("Part")
+		shard.Anchored = true
+		shard.CanCollide = false
+		shard.CanQuery = false
+		shard.CanTouch = false
+		shard.Material = Enum.Material.Neon
+		shard.Color = color:Lerp(Color3.new(1, 1, 1), math.random() * 0.6)
+		shard.Size = Vector3.new(math.random() * 2 + 0.6, math.random() * 2 + 0.6, 0.3)
+		local start = gatePosition + Vector3.new((math.random() - 0.5) * 12, (math.random() - 0.5) * 16, 0)
+		shard.CFrame = CFrame.new(start) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		shard.Parent = Workspace
+		local goal = start
+			+ outward * math.random(10, 30)
+			+ Vector3.new((math.random() - 0.5) * 30, math.random(-10, 14), (math.random() - 0.5) * 30)
+		TweenService:Create(shard, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(goal) * CFrame.Angles(math.random() * 9, math.random() * 9, math.random() * 9),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(shard, 1.2)
+	end
+	local anchor = fxAnchor(gatePosition)
+	burstParticles(anchor, color, 50, 35, 2)
+	Debris:AddItem(anchor, 2)
+	shake(0.5, 0.06)
+	local flash = Instance.new("Frame")
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.ZIndex = 5
+	flash.Parent = screen
+	TweenService:Create(flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(flash, 0.6)
+	task.wait(0.5)
+
+	-- Fly over the bridge to the new world
+	fly(CFrame.lookAt(zoneCenter - outward * 75 + up * 40, zoneCenter + up * 4), 2.4)
+	local banner = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.25),
+		Size = UDim2.fromScale(0.8, 0.14),
+		Text = string.upper(zone.name) .. " UNLOCKED!",
+		TextColor3 = color,
+		Parent = screen,
+	})
+	local scale = Instance.new("UIScale")
+	scale.Scale = 2.5
+	scale.Parent = banner
+	TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	for _ = 1, 50 do
+		local bit = Instance.new("Frame")
+		bit.BorderSizePixel = 0
+		bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
+		bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
+		bit.Rotation = math.random(0, 360)
+		bit.BackgroundColor3 = Color3.fromHSV(math.random(), 0.6, 1)
+		bit.Parent = screen
+		TweenService
+			:Create(bit, TweenInfo.new(1.6 + math.random() * 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.fromScale(bit.Position.X.Scale, 1.1),
+				Rotation = bit.Rotation + math.random(-360, 360),
+			})
+			:Play()
+		Debris:AddItem(bit, 3.2)
+	end
+	task.wait(2)
+	TweenService:Create(banner, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+	Debris:AddItem(banner, 0.5)
+
+	-- And back to you
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local back = head.Position - outward * 14 + up * 6
+		fly(CFrame.lookAt(back, head.Position), 1.1)
+	end
+	camera.CameraType = if previousType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else previousType
+end
+
+function Effects.Play(kind: string, position: Vector3, color: Color3?, size: number?, extra: any?)
+	if kind == "Unlock" and type(extra) == "string" then
+		task.spawn(playUnlock, extra)
+		return
+	end
 	if typeof(position) ~= "Vector3" then
 		return
 	end

@@ -11,6 +11,7 @@ Config.HubRadius = 48 -- size of the middle island (the Golden Puff arena)
 Config.IslandRadius = 40 -- size of each player island
 Config.IslandDistance = 215 -- distance from the middle to each island
 Config.ZoneDistance = 400 -- distance from the middle to each world
+Config.GateDistance = 110 -- where each world's portal stands on its bridge
 
 -- Economy
 Config.StartingCoins = 50

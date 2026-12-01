@@ -91,6 +91,106 @@ local function flatDisc(parent: Instance, cframe: CFrame, radius: number, thickn
 	return newPart(parent, props)
 end
 
+-- Island pieces made in Blender live in ReplicatedStorage.WorldMeshes.
+-- Each one is stored at scale 1; meshPiece scales it up. Returns nil if the
+-- place doesn't have them (then the older look is used).
+local GRASS = Color3.fromRGB(110, 205, 95)
+local ROCK = Color3.fromRGB(150, 125, 105)
+
+local function meshPiece(parent: Instance, name: string, scale: number, cframe: CFrame, color: Color3, props)
+	local folder = ReplicatedStorage:FindFirstChild("WorldMeshes")
+	local template = folder and folder:FindFirstChild(name)
+	if not template or not template:IsA("MeshPart") then
+		return nil
+	end
+	local part = template:Clone()
+	part.Size = template.Size * scale
+	part.PivotOffset = CFrame.new()
+	part.CFrame = cframe
+	part.Color = color
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	for key, value in props or {} do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+-- A floating island body: grass (or a world's ground) on top, a jagged rock
+-- hanging underneath. The flat disc stays as the floor you walk on.
+local function islandBody(
+	parent: Instance,
+	cframe: CFrame,
+	radius: number,
+	ground: BasePart,
+	topColor: Color3,
+	rockColor: Color3,
+	topMaterial: Enum.Material?
+)
+	local top = meshPiece(parent, "IslandTop", radius, cframe * CFrame.new(0, 2 - 0.075 * radius, 0), topColor, {
+		Name = "GroundTop",
+		Material = topMaterial or Enum.Material.SmoothPlastic,
+	})
+	if not top then
+		return false
+	end
+	local spin = CFrame.Angles(0, (radius * 7.3) % (math.pi * 2), 0)
+	meshPiece(parent, "IslandRock", radius, cframe * CFrame.new(0, 2 - 0.825 * radius, 0) * spin, rockColor, {
+		Name = "Rock",
+		Material = Enum.Material.Slate,
+	})
+	ground.Transparency = 1
+	return true
+end
+
+-- A cartoon tree, bush or boulder standing on an island.
+local function addTree(parent: Instance, base: CFrame, scale: number, leafColor: Color3?)
+	local trunk =
+		meshPiece(parent, "TreeTrunk", scale, base * CFrame.new(0, 1.5 * scale, 0), Color3.fromRGB(130, 85, 55), {
+			Name = "Trunk",
+			CanCollide = true,
+		})
+	if trunk then
+		meshPiece(
+			parent,
+			"TreeLeaves",
+			scale * 1.1,
+			base * CFrame.new(0.3 * scale, 3.6 * scale, 0) * CFrame.Angles(0, scale, 0),
+			leafColor or Color3.fromRGB(85, 185, 80),
+			{
+				Name = "Leaves",
+			}
+		)
+	end
+end
+local function addBush(parent: Instance, base: CFrame, scale: number, color: Color3?)
+	meshPiece(
+		parent,
+		"Bush",
+		scale,
+		base * CFrame.new(0, 0.45 * scale, 0) * CFrame.Angles(0, scale * 2, 0),
+		color or Color3.fromRGB(95, 195, 95),
+		{ Name = "Bush" }
+	)
+end
+local function addBoulder(parent: Instance, base: CFrame, scale: number, color: Color3?)
+	meshPiece(
+		parent,
+		"Rock",
+		scale,
+		base * CFrame.new(0, 0.6 * scale, 0) * CFrame.Angles(scale, scale * 3, 0),
+		color or Color3.fromRGB(165, 160, 170),
+		{
+			Name = "Boulder",
+			Material = Enum.Material.Slate,
+			CanCollide = true,
+		}
+	)
+end
+
 -- Soft white balls under an island so it looks like it sits on a cloud.
 local function addCloudUnderside(parent: Instance, cframe: CFrame, radius: number)
 	for i = 1, 10 do
@@ -139,8 +239,16 @@ local function buildHub()
 	hub.Parent = worldFolder
 
 	local cframe = CFrame.new(0, Config.SkyHeight, 0)
-	flatDisc(hub, cframe, Config.HubRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
-	addCloudUnderside(hub, cframe, Config.HubRadius)
+	local ground = flatDisc(hub, cframe, Config.HubRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
+	if islandBody(hub, cframe, Config.HubRadius, ground, GRASS, ROCK) then
+		-- Little bushes between the arena and the bridges
+		for i = 0, 11 do
+			local a = (i / 12 + 1 / 24) * math.pi * 2
+			addBush(hub, cframe * CFrame.new(math.cos(a) * 26, 2, math.sin(a) * 26), 2.2)
+		end
+	else
+		addCloudUnderside(hub, cframe, Config.HubRadius)
+	end
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -229,8 +337,24 @@ local function buildIsland(index: number, angle: number)
 	model:SetAttribute("OwnerId", 0)
 	model.Parent = worldFolder
 
-	flatDisc(model, cframe, Config.IslandRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
-	addCloudUnderside(model, cframe, Config.IslandRadius)
+	local ground = flatDisc(model, cframe, Config.IslandRadius, 4, { Name = "Ground", Color = CLOUD_WHITE })
+	if islandBody(model, cframe, Config.IslandRadius, ground, GRASS, ROCK) then
+		-- Trees, bushes and boulders around the edge (kept clear of pads, eggs and the bridge)
+		local k = Config.IslandRadius / 40
+		for _, spot in
+			{ { -30, 22 }, { 30, 24 }, { -12, 33 }, { 14, 33 }, { -34, 2 }, { 34, -4 }, { -22, -30 }, { 27, -27 } }
+		do
+			addTree(model, onTop(spot[1] * k, spot[2] * k, 0), 2.6 + (spot[1] % 3) * 0.3)
+		end
+		for _, spot in { { -36, 12 }, { 36, 12 }, { 0, 35 }, { -16, -35 }, { 16, -35 }, { -36, -12 } } do
+			addBush(model, onTop(spot[1] * k, spot[2] * k, 0), 2.4)
+		end
+		for _, spot in { { 37, 5 }, { -8, 36 }, { 33, -16 } } do
+			addBoulder(model, onTop(spot[1] * k, spot[2] * k, 0), 1.6)
+		end
+	else
+		addCloudUnderside(model, cframe, Config.IslandRadius)
+	end
 
 	local puffFolder = Instance.new("Folder")
 	puffFolder.Name = "Puffs"
@@ -623,8 +747,21 @@ local function buildZone(zoneId: string)
 	model.Name = zone.name
 	model.Parent = worldFolder
 
-	flatDisc(model, cframe, radius, 4, { Name = "Ground", Color = colors.ground, Material = colors.groundMaterial })
-	for i = 1, 12 do
+	local ground =
+		flatDisc(model, cframe, radius, 4, { Name = "Ground", Color = colors.ground, Material = colors.groundMaterial })
+	local meshed = islandBody(model, cframe, radius, ground, colors.ground, colors.cloud, colors.groundMaterial)
+	if meshed then
+		for i = 1, 7 do
+			local a = i / 7 * math.pi * 2 + 0.4
+			addBoulder(
+				model,
+				cframe * CFrame.new(math.cos(a) * (radius - 6), 2, math.sin(a) * (radius - 6)),
+				2 + (i % 3) * 0.8,
+				colors.cloud
+			)
+		end
+	end
+	for i = 1, if meshed then 0 else 12 do
 		local a = (i / 12) * math.pi * 2
 		local size = radius * (0.45 + 0.12 * (i % 2))
 		local distance = radius * (0.45 + 0.15 * (i % 3))
@@ -662,24 +799,107 @@ local function buildZone(zoneId: string)
 	local zoneEdge = center - outward * (radius - 2) + Vector3.new(0, 1.5, 0)
 	buildBridge(hubEdge, zoneEdge)
 
-	local gatePosition = outward * (Config.HubRadius + 6) + Vector3.new(0, Config.SkyHeight + 8, 0)
-	local gate = newPart(worldFolder, {
-		Name = zone.name .. " Gate",
-		Size = Vector3.new(12, 12, 1),
-		CFrame = CFrame.lookAt(gatePosition, gatePosition + outward),
+	-- A big portal on the bridge. Unlock it and it shatters (on your screen).
+	local gatePosition = outward * Config.GateDistance + Vector3.new(0, Config.SkyHeight + 10, 0)
+	local gateFrame = CFrame.lookAt(gatePosition, gatePosition + outward)
+	local portal = Instance.new("Model")
+	portal.Name = zone.name .. " Portal"
+	portal.Parent = worldFolder
+	for _, side in { -1, 1 } do
+		newPart(portal, {
+			Name = "Pillar",
+			Size = Vector3.new(3, 20, 3),
+			CFrame = gateFrame * CFrame.new(side * 8, 0, 0),
+			Color = colors.cloud,
+			Material = Enum.Material.Slate,
+		})
+		newPart(portal, {
+			Name = "Trim",
+			Size = Vector3.new(0.6, 18, 3.4),
+			CFrame = gateFrame * CFrame.new(side * 6.6, 0, 0),
+			Color = colors.gate,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		})
+	end
+	newPart(portal, {
+		Name = "Top",
+		Size = Vector3.new(20, 3, 3.4),
+		CFrame = gateFrame * CFrame.new(0, 11, 0),
+		Color = colors.cloud,
+		Material = Enum.Material.Slate,
+	})
+	local crest = newPart(portal, {
+		Name = "Crest",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 4,
+		CFrame = gateFrame * CFrame.new(0, 13.5, 0),
+		Color = colors.gate,
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	local crestLight = Instance.new("PointLight")
+	crestLight.Color = colors.gate
+	crestLight.Range = 20
+	crestLight.Parent = crest
+
+	local gate = newPart(portal, {
+		Name = "Gate",
+		Size = Vector3.new(13, 19, 0.6),
+		CFrame = gateFrame * CFrame.new(0, -0.5, 0),
 		Color = colors.gate,
 		Material = Enum.Material.ForceField,
 	})
 	gate:SetAttribute("ZoneGate", zoneId)
-	local gateLabel = invisiblePart(worldFolder, gate.CFrame * CFrame.new(0, 9, 0))
-	WorldService.MakeLabel(
-		gateLabel,
-		zone.name .. "\nUnlock: " .. Format.Short(zone.unlockCost) .. " coins",
-		UDim2.fromOffset(260, 70),
-		150
+	local swirl = Instance.new("ParticleEmitter")
+	swirl.Name = "Swirl"
+	swirl.Color = ColorSequence.new(colors.gate, Color3.new(1, 1, 1))
+	swirl.LightEmission = 1
+	swirl.Rate = 25
+	swirl.Lifetime = NumberRange.new(1, 1.5)
+	swirl.Speed = NumberRange.new(0.5, 1.5)
+	swirl.RotSpeed = NumberRange.new(-120, 120)
+	swirl.Size = NumberSequence.new(1.2, 0)
+	swirl.Parent = gate
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "LockLabel"
+	gui.Size = UDim2.fromOffset(280, 80)
+	gui.StudsOffset = Vector3.new(0, 18, 0)
+	gui.MaxDistance = 200
+	gui.LightInfluence = 0
+	gui.Parent = gate
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Size = UDim2.fromScale(1, 0.55)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.LuckiestGuy
+	title.TextScaled = true
+	title.TextColor3 = colors.gate
+	title.TextStrokeTransparency = 0
+	title.Text = "🔒 " .. zone.name:upper()
+	title.Parent = gui
+	local price = Instance.new("TextLabel")
+	price.Name = "Price"
+	price.Position = UDim2.fromScale(0, 0.55)
+	price.Size = UDim2.fromScale(1, 0.45)
+	price.BackgroundTransparency = 1
+	price.Font = Enum.Font.FredokaOne
+	price.TextScaled = true
+	price.TextColor3 = Color3.fromRGB(255, 230, 120)
+	price.TextStrokeTransparency = 0
+	price.Text = "💰 " .. Format.Short(zone.unlockCost) .. " coins"
+	price.Parent = gui
+
+	local prompt = WorldService.MakePrompt(
+		gate,
+		"Unlock",
+		"Unlock (" .. Format.Short(zone.unlockCost) .. ")",
+		zone.name,
+		"Everyone"
 	)
-	local prompt = WorldService.MakePrompt(gate, "Unlock", "Unlock", zone.name, "Everyone")
-	prompt.HoldDuration = 0.6
+	prompt.HoldDuration = 0.8
+	prompt.MaxActivationDistance = 14
 	prompt:SetAttribute("ZoneId", zoneId)
 end
 

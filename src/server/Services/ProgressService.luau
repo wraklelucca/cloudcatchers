@@ -152,7 +152,9 @@ function ProgressService.UnlockZone(player: Player, zoneId: any)
 	ctx.Data.AddCoins(player, -zone.unlockCost)
 	data.unlocked[zoneId] = true
 	player:SetAttribute("Unlocked_" .. zoneId, true)
-	ctx.Notify(player, zone.name .. " unlocked! Walk through the gate.", GREEN)
+	ctx.Notify(player, zone.name .. " unlocked! Walk through the portal.", GREEN)
+	-- The portal shatters and the camera flies over to the new world
+	ctx.Remotes.Fx:FireClient(player, "Unlock", Vector3.zero, nil, nil, zoneId)
 end
 
 -- Copies saved progress onto the Player so their screen can show it.
