@@ -993,6 +993,15 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 		body = template:Clone()
 		body.Size = MESH_SIZE * m
 		body.PivotOffset = CFrame.new() -- the importer can leave a turned pivot
+		if silhouette or material ~= Enum.Material.SmoothPlastic then
+			-- No fluffy texture on the black "not found yet" shapes, and
+			-- glowing Puffs keep their glassy look
+			(body :: MeshPart).TextureID = ""
+			local look = body:FindFirstChildOfClass("SurfaceAppearance")
+			if look then
+				look:Destroy()
+			end
+		end
 	else
 		template = nil
 		local ballBody = Instance.new("Part")
@@ -1375,6 +1384,15 @@ local function sparkles(body: BasePart, color: ColorSequence, rate: number, size
 	return emitter
 end
 
+-- The fluffy texture hides special materials (Foil, Glass), so those
+-- Puffs drop it.
+local function dropTexture(part: BasePart)
+	local look = part:FindFirstChildOfClass("SurfaceAppearance")
+	if look then
+		look:Destroy()
+	end
+end
+
 -- Gives a Puff its size and mutation: scales it and changes its look.
 function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 	local body = model.PrimaryPart
@@ -1402,6 +1420,7 @@ function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 		for _, part in mains do
 			part.Color = part.Color:Lerp(mutationInfo.color, 0.75)
 			part.Material = Enum.Material.Foil
+			dropTexture(part)
 			part.Reflectance = 0.15
 		end
 		sparkles(body, ColorSequence.new(Color3.fromRGB(255, 240, 150), mutationInfo.color), 8, s * 0.3)
@@ -1409,6 +1428,7 @@ function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 		for _, part in mains do
 			part.Color = Color3.fromRGB(190, 245, 255)
 			part.Material = Enum.Material.Glass
+			dropTexture(part)
 			part.Reflectance = 0.35
 			part.Transparency = 0.1
 		end
@@ -4554,7 +4574,214 @@ function WorldService.IsOnIsland(island, position: Vector3)
 end
 
 return WorldService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000016"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000015"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX00000012"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX00000017"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000016"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">Ambient</string><ProtectedString name="Source"><![CDATA[-- Makes the world feel alive, only on your own screen (no network cost):
+-- tree tops and bushes sway in the wind, the clouds under the islands
+-- breathe, eggs on their stands wobble and hop now and then, and coins
+-- pop out of Puffs to show what each one earns.
+-- Only things near the camera move, so big maps stay cheap.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Format = require(Shared:WaitForChild("Format"))
+
+local Ambient = {}
+
+local NEAR = 180 -- studs: farther things stand still
+local COIN_NEAR = 70
+local GOLD = Color3.fromRGB(255, 215, 70)
+
+-- [BasePart] = { base, phase, kind }
+local swaying: { [BasePart]: { base: CFrame, phase: number, kind: string } } = {}
+-- [Model] = { base, phase, nextHop }
+local eggs: { [Model]: { base: CFrame, phase: number, nextHop: number } } = {}
+-- [Model] = next time a coin pops
+local puffs: { [Model]: number } = {}
+
+local function isEgg(model: Instance): boolean
+	return model:IsA("Model")
+		and model:FindFirstChild("Core") ~= nil
+		and model:FindFirstChild("EggBottom") ~= nil
+		and model.PrimaryPart ~= nil
+end
+
+local function track(instance: Instance)
+	if instance:IsA("BasePart") and instance.Anchored then
+		local name = instance.Name
+		if name == "Leaves" or name == "Bush" then
+			swaying[instance] = { base = instance.CFrame, phase = math.random() * 6.28, kind = "leaf" }
+		elseif name == "Cloud" then
+			swaying[instance] = { base = instance.CFrame, phase = math.random() * 6.28, kind = "cloud" }
+		end
+	elseif instance:IsA("Model") then
+		if instance:GetAttribute("PuffId") and instance.Parent and instance.Parent.Name == "Puffs" then
+			puffs[instance] = os.clock() + 1 + math.random() * 4
+		elseif instance.Name == "Egg" or string.sub(instance.Name, -4) == " Egg" then
+			task.defer(function()
+				if isEgg(instance) then
+					eggs[instance] = {
+						base = instance:GetPivot(),
+						phase = math.random() * 6.28,
+						nextHop = os.clock() + 2 + math.random() * 5,
+					}
+				end
+			end)
+		end
+	end
+end
+
+-- A gold coin with "+X" that jumps out of a Puff and fades away.
+local function coinPop(model: Model)
+	local body = model.PrimaryPart
+	if not body then
+		return
+	end
+	local id = model:GetAttribute("PuffId")
+	if not id or not Config.Puffs[id] then
+		return
+	end
+	local income = Config.PuffIncome(id, model:GetAttribute("Size"), model:GetAttribute("Mutation"))
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one * 0.2
+	anchor.CFrame = CFrame.new(body.Position + Vector3.new(0, body.Size.Y * 0.6, 0))
+	anchor.Parent = Workspace.CurrentCamera
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(110, 34)
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = COIN_NEAR + 10
+	gui.Parent = anchor
+	local coin = Instance.new("TextLabel")
+	coin.BackgroundTransparency = 1
+	coin.Size = UDim2.fromScale(1, 1)
+	coin.Font = Enum.Font.FredokaOne
+	coin.TextScaled = true
+	coin.TextColor3 = GOLD
+	coin.Text = "🪙+" .. Format.Short(income)
+	coin.Parent = gui
+	local outline = Instance.new("UIStroke")
+	outline.Thickness = 2
+	outline.Color = Color3.fromRGB(90, 55, 0)
+	outline.Parent = coin
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.3
+	scale.Parent = coin
+
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	TweenService:Create(anchor, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = anchor.CFrame * CFrame.new(math.random(-10, 10) / 10, 3.2, 0),
+	}):Play()
+	task.delay(0.9, function()
+		TweenService:Create(coin, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+		TweenService:Create(outline, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+	end)
+	task.delay(1.5, function()
+		anchor:Destroy()
+	end)
+end
+
+function Ambient.Start()
+	local world = Workspace:WaitForChild("World")
+	for _, d in world:GetDescendants() do
+		track(d)
+	end
+	world.DescendantAdded:Connect(track)
+	world.DescendantRemoving:Connect(function(d)
+		swaying[d :: any] = nil
+		eggs[d :: any] = nil
+		puffs[d :: any] = nil
+	end)
+
+	local parts: { BasePart } = {}
+	local frames: { CFrame } = {}
+	local frame = 0
+	RunService.RenderStepped:Connect(function()
+		frame += 1
+		local camera = Workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local eye = camera.CFrame.Position
+		local t = os.clock()
+
+		-- Leaves, bushes and clouds: every other frame is plenty
+		if frame % 2 == 0 then
+			table.clear(parts)
+			table.clear(frames)
+			for part, info in swaying do
+				if (info.base.Position - eye).Magnitude < NEAR then
+					local p = info.phase
+					local cf
+					if info.kind == "leaf" then
+						-- A gust every few seconds on top of a soft sway
+						local gust = math.max(0, math.sin(t * 0.7 + p * 0.3)) ^ 3 * 0.05
+						cf = info.base
+							* CFrame.Angles(
+								math.sin(t * 1.4 + p) * 0.035 + gust,
+								0,
+								math.cos(t * 1.1 + p) * 0.035 + gust * 0.5
+							)
+					else
+						cf = info.base * CFrame.new(0, math.sin(t * 0.5 + p) * 0.6, math.cos(t * 0.3 + p) * 0.4)
+					end
+					table.insert(parts, part)
+					table.insert(frames, cf)
+				end
+			end
+			if #parts > 0 then
+				Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end
+
+		-- Eggs wobble, and every few seconds give a little hop and a shake
+		for model, info in eggs do
+			if model.Parent and (info.base.Position - eye).Magnitude < NEAR then
+				local p = info.phase
+				local lift = 0
+				local shake = 0
+				local since = t - info.nextHop
+				if since > 0 then
+					if since < 0.6 then
+						local k = since / 0.6
+						lift = math.sin(k * math.pi) * 0.9
+						shake = math.sin(since * 40) * 0.18 * (1 - k)
+					else
+						info.nextHop = t + 3 + math.random() * 5
+					end
+				end
+				model:PivotTo(
+					info.base
+						* CFrame.new(0, lift + math.sin(t * 2 + p) * 0.08, 0)
+						* CFrame.Angles(math.sin(t * 1.6 + p) * 0.05 + shake, t * 0.4, math.cos(t * 1.3 + p) * 0.05)
+				)
+			end
+		end
+
+		-- Coins pop out of Puffs near you
+		for model, nextPop in puffs do
+			if t >= nextPop then
+				puffs[model] = t + 4 + math.random() * 3
+				local body = model.PrimaryPart
+				if body and model.Parent and (body.Position - eye).Magnitude < COIN_NEAR then
+					coinPop(model)
+				end
+			end
+		end
+	end)
+end
+
+return Ambient
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000013"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- Runs on each player's own device: shows the right prompts to the right
 -- people, pop-up messages, and makes Puffs bob gently.
 
 local Players = game:GetService("Players")
@@ -4799,6 +5026,13 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(showMessage)
 ------------------------------------------------------------------
 local bobbing = {} -- [Model] = { base, phase, rank, orbits, main, colors }
 
+local puffsLoaded = false -- Puffs that show up after this pop in with a bounce
+
+local function easeOutBack(k: number): number
+	local c = 1.9
+	return 1 + (c + 1) * (k - 1) ^ 3 + c * (k - 1) ^ 2
+end
+
 local function trackPuff(instance: Instance)
 	if
 		instance:IsA("Model")
@@ -4819,7 +5053,42 @@ local function trackPuff(instance: Instance)
 					colors[d] = d.Color
 				end
 			end
+			-- Eyelids for blinking: thin dark bars that show while the eyes hide
+			local eyes = {}
+			local lids = {}
+			for _, d in instance:GetChildren() do
+				if d:IsA("BasePart") and (d.Name == "Eye" or d.Name == "Shine") then
+					table.insert(eyes, d)
+					if d.Name == "Eye" then
+						local lid = Instance.new("Part")
+						lid.Name = "Lid"
+						lid.Anchored = false
+						lid.CanCollide = false
+						lid.CanQuery = false
+						lid.CanTouch = false
+						lid.Massless = true
+						lid.Color = d.Color
+						lid.Material = Enum.Material.SmoothPlastic
+						lid.Transparency = 1
+						lid.Size = Vector3.new(d.Size.X * 1.05, d.Size.X * 0.16, d.Size.X * 0.4)
+						lid.CFrame = d.CFrame
+						local w = Instance.new("WeldConstraint")
+						w.Part0 = body
+						w.Part1 = lid
+						w.Parent = lid
+						lid.Parent = instance
+						table.insert(lids, lid)
+					end
+				end
+			end
 			bobbing[instance] = {
+				eyes = eyes,
+				lids = lids,
+				nextBlink = os.clock() + 1 + math.random() * 4,
+				yaw = 0,
+				popStart = if puffsLoaded then os.clock() else nil,
+				popped = not puffsLoaded,
+				scale = instance:GetScale(),
 				base = instance:GetPivot(),
 				phase = math.random() * math.pi * 2,
 				rank = instance:GetAttribute("Rank") or 1,
@@ -4841,6 +5110,12 @@ end
 world.DescendantAdded:Connect(function(instance)
 	task.spawn(trackPuff, instance)
 end)
+task.delay(3, function()
+	puffsLoaded = true
+end)
+
+-- Trees sway, eggs wobble, clouds breathe and coins pop out of Puffs
+require(script.Parent:WaitForChild("Ambient")).Start()
 
 local WHITE = Color3.new(1, 1, 1)
 
@@ -4876,6 +5151,7 @@ end
 
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
+	local character = player.Character
 	if golden then
 		if golden.model.Parent and golden.model:GetAttribute("State") == "Ground" then
 			golden.model:PivotTo(
@@ -4888,6 +5164,47 @@ RunService.RenderStepped:Connect(function()
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
 			local p = info.phase
+
+			-- New Puffs pop in with a bounce and a sparkle
+			if info.popStart then
+				if not info.popped then
+					info.popped = true
+					Effects.Play("Burst", info.base.Position, info.colors[model.PrimaryPart] or WHITE, info.size * 1.2)
+				end
+				local k = (t - info.popStart) / 0.55
+				if k >= 1 then
+					info.popStart = nil
+					model:ScaleTo(info.scale)
+				else
+					model:ScaleTo(info.scale * math.max(0.05, easeOutBack(math.max(k, 0))))
+				end
+			end
+
+			-- Blink every few seconds (sometimes twice)
+			if t >= info.nextBlink then
+				local closed = t - info.nextBlink < 0.12
+				for _, eye in info.eyes do
+					eye.LocalTransparencyModifier = if closed then 1 else 0
+				end
+				for _, lid in info.lids do
+					lid.Transparency = if closed then 0 else 1
+				end
+				if not closed then
+					info.nextBlink = t + (if math.random() < 0.2 then 0.25 else 2.5 + math.random() * 3)
+				end
+			end
+
+			-- Turn to look at you when you come close
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local wantYaw = 0
+			if root and info.rank < 6 then
+				local d = info.base:PointToObjectSpace((root :: BasePart).Position)
+				if d.Magnitude < 22 then
+					wantYaw = math.clamp(math.atan2(-d.X, -d.Z), -1.3, 1.3)
+				end
+			end
+			info.yaw += (wantYaw - info.yaw) * 0.08
+
 			local motion
 			if info.rank >= 6 then
 				-- Mythic and Secret: float high and turn slowly like royalty
@@ -4905,7 +5222,7 @@ RunService.RenderStepped:Connect(function()
 				local lean = math.cos(t * 5.2 + p * 2) * 0.08
 				motion = CFrame.new(0, hop * 1.1, 0) * CFrame.Angles(lean, wiggle, 0)
 			end
-			model:PivotTo(info.base * motion)
+			model:PivotTo(info.base * CFrame.Angles(0, info.yaw, 0) * motion)
 
 			-- Sparkles circling around Legendary and up
 			local count = #info.orbits
@@ -4933,7 +5250,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy effects: the egg hatch animation, "+coins" pop-ups, world-unlock
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[-- Juicy effects: the egg hatch animation, "+coins" pop-ups, world-unlock
 -- cinematic and the effects the server sends (hits, bursts, fireworks).
 
 local Players = game:GetService("Players")
@@ -5773,7 +6090,7 @@ function Effects.Play(kind: string, position: Vector3, color: Color3?, size: num
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins, income and island space at the bottom
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">Hud</string><ProtectedString name="Source"><![CDATA[-- The on-screen interface: coins, income and island space at the bottom
 -- left, menu buttons on both sides, and the Shop, Index, Eggs, Travel and
 -- Sizes & Mutations windows.
 
@@ -5867,11 +6184,24 @@ local function button(props, onClick)
 		PaddingRight = UDim.new(0, 8),
 		Parent = b,
 	})
-	-- A little "pop" when pressed
+	-- Grows a little under the mouse, and gives a "pop" when pressed
 	local scale = new("UIScale", { Parent = b })
+	local hovered = false
+	local function settle()
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = if hovered then 1.07 else 1 })
+			:Play()
+	end
+	b.MouseEnter:Connect(function()
+		hovered = true
+		settle()
+	end)
+	b.MouseLeave:Connect(function()
+		hovered = false
+		settle()
+	end)
 	b.MouseButton1Click:Connect(function()
-		scale.Scale = 0.9
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		scale.Scale = 0.88
+		settle()
 		onClick()
 	end)
 	return b
@@ -6610,14 +6940,62 @@ local function openFromMenu(title: string)
 	refreshTravel()
 end
 
-for _, entry in
+-- A bright shine that sweeps across a button every few seconds
+local function addShine(b: GuiObject, delay: number)
+	b.ClipsDescendants = true
+	local shine = new("Frame", {
+		Name = "Shine",
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(0.35, 1),
+		Position = UDim2.fromScale(-0.4, 0),
+		ZIndex = (b.ZIndex or 1) + 1,
+		Parent = b,
+	}, {
+		new("UIGradient", {
+			Rotation = 20,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+	task.spawn(function()
+		task.wait(delay)
+		while shine.Parent do
+			shine.Position = UDim2.fromScale(-0.4, 0)
+			TweenService
+				:Create(shine, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(1.1, 0) })
+				:Play()
+			task.wait(4.5)
+		end
+	end)
+end
+
+-- A playful wiggle every few seconds, to catch the eye
+local function addWiggle(b: GuiObject, delay: number)
+	task.spawn(function()
+		task.wait(delay)
+		while b.Parent do
+			for _, angle in { -10, 9, -6, 4, 0 } do
+				TweenService:Create(b, TweenInfo.new(0.08), { Rotation = angle }):Play()
+				task.wait(0.08)
+			end
+			task.wait(6)
+		end
+	end)
+end
+
+for i, entry in
 	{
 		{ title = "Shop", label = "🛒 Shop", color = Color3.fromRGB(240, 60, 70) },
 		{ title = "Puff Index", label = "📖 Index", color = Color3.fromRGB(60, 170, 255) },
 		{ title = "Travel", label = "🌍 Travel", color = Color3.fromRGB(60, 190, 200) },
 	}
 do
-	button({
+	local b = button({
 		Size = UDim2.fromOffset(220, 74),
 		BackgroundColor3 = entry.color,
 		Font = Enum.Font.LuckiestGuy,
@@ -6626,6 +7004,7 @@ do
 	}, function()
 		openFromMenu(entry.title)
 	end)
+	addShine(b, i * 0.6)
 end
 
 -- Square icon buttons on the right side
@@ -6646,13 +7025,13 @@ button({
 }, function()
 	remotes.Teleport:FireServer("Home")
 end)
-for _, entry in
+for i, entry in
 	{
 		{ title = "Eggs", label = "🥚", color = Color3.fromRGB(255, 140, 50) },
 		{ title = "Sizes & Mutations", label = "✨", color = Color3.fromRGB(190, 90, 255) },
 	}
 do
-	button({
+	local b = button({
 		Size = UDim2.fromOffset(86, 86),
 		BackgroundColor3 = entry.color,
 		Text = entry.label,
@@ -6660,6 +7039,7 @@ do
 	}, function()
 		openFromMenu(entry.title)
 	end)
+	addWiggle(b, 2 + i * 3)
 end
 
 ------------------------------------------------------------------
