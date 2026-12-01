@@ -14,6 +14,8 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 - **Shop** button: buy Speed and Bonk Power upgrades.
 - **Puff Index** button: see which Puffs you've found from each egg. Find them all to claim a coin reward.
 - **Eggs** button: see the odds for every egg.
+- **Day and night**: every 4 minutes night falls for 2 minutes. At night Puffs earn **2x coins** and the **Moon Egg** in the middle hub wakes up.
+- **Ember Clouds**: a volcanic world past the islands. Unlock its gate for 25K coins to hatch the Ember Egg.
 
 | Puff | Rarity | Coins per second |
 | --- | --- | --- |
@@ -23,6 +25,13 @@ A Roblox game about floating sky islands, cute cloud creatures called **Puffs**,
 | Storm Puff | Epic | 35 |
 | Rainbow Puff | Legendary | 100 |
 | Golden Puff | Mythic | 300 |
+| Moon Puff (night) | Epic | 60 |
+| Comet Puff (night) | Legendary | 200 |
+| Nebula Puff (night) | Mythic | 700 |
+| Ash Puff (Ember) | Rare | 25 |
+| Magma Puff (Ember) | Epic | 80 |
+| Blaze Puff (Ember) | Legendary | 250 |
+| Inferno Puff (Ember) | Mythic | 900 |
 
 ## Open it in Roblox Studio (easy way)
 

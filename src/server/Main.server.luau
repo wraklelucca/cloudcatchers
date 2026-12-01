@@ -128,8 +128,12 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt,
 	local ownerId = prompt:GetAttribute("OwnerId")
 	local isOwner = ownerId == player.UserId
 
-	if kind == "Hatch" and isOwner then
+	local forEveryone = prompt:GetAttribute("Audience") == "Everyone"
+
+	if kind == "Hatch" and (isOwner or forEveryone) then
 		Puffs.Hatch(player, prompt:GetAttribute("EggId"))
+	elseif kind == "Unlock" then
+		Progress.UnlockZone(player, prompt:GetAttribute("ZoneId"))
 	elseif kind == "Lock" and isOwner then
 		Steal.TryLock(player)
 	elseif kind == "Sell" and isOwner then

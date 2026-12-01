@@ -179,6 +179,43 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------
+-- Day / night timer (bottom right)
+------------------------------------------------------------------
+local clock = new("Frame", {
+	Name = "Clock",
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -16, 1, -16),
+	Size = UDim2.fromOffset(320, 60),
+	BackgroundColor3 = DARK,
+	BackgroundTransparency = 0.25,
+	Parent = screen,
+}, { corner(14) })
+fitScale(new("UIScale", { Parent = clock }))
+local clockLabel = text({
+	Position = UDim2.fromOffset(10, 6),
+	Size = UDim2.new(1, -20, 1, -12),
+	Parent = clock,
+})
+
+task.spawn(function()
+	while true do
+		local endsAt = Workspace:GetAttribute("PhaseEndsAt")
+		if endsAt then
+			local left = math.max(0, math.floor(endsAt - Workspace:GetServerTimeNow()))
+			local time = string.format("%d:%02d", left // 60, left % 60)
+			if Workspace:GetAttribute("IsNight") then
+				clockLabel.Text = "Night: 2x coins! " .. time
+				clockLabel.TextColor3 = Color3.fromRGB(190, 170, 255)
+			else
+				clockLabel.Text = "Night in " .. time
+				clockLabel.TextColor3 = Color3.fromRGB(255, 230, 140)
+			end
+		end
+		task.wait(0.25)
+	end
+end)
+
+------------------------------------------------------------------
 -- Windows
 ------------------------------------------------------------------
 local windows = {}
@@ -189,7 +226,7 @@ local function makeWindow(title: string, color: Color3)
 		Name = title,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(760, 500),
+		Size = UDim2.fromOffset(860, 520),
 		BackgroundColor3 = PANEL,
 		Visible = false,
 		Parent = screen,
@@ -419,7 +456,7 @@ local refreshIndex
 
 for _, egg in Config.Eggs do
 	tabButtons[egg.id] = button({
-		Size = UDim2.new(1, 0, 0, 64),
+		Size = UDim2.new(1, 0, 0, 54),
 		BackgroundColor3 = DARK,
 		Text = egg.name,
 		Parent = tabs,
@@ -520,7 +557,10 @@ for _, egg in Config.Eggs do
 		Position = UDim2.new(0, 8, 1, -8),
 		Size = UDim2.new(1, -16, 0, 50),
 		TextColor3 = Color3.fromRGB(200, 210, 255),
-		Text = "Hatch it on your island!",
+		Text = if egg.nightOnly
+			then "Middle hub, night only!"
+			elseif egg.zone then "In " .. Config.Zones[egg.zone].name .. "!"
+			else "Hatch it on your island!",
 		Parent = column,
 	})
 end

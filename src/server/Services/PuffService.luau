@@ -300,6 +300,14 @@ function PuffService.Hatch(player: Player, eggId: string)
 	if not egg or not data then
 		return
 	end
+	if egg.nightOnly and not ctx.World.IsNight() then
+		ctx.Notify(player, "The " .. egg.name .. " only works at night!", Color3.fromRGB(255, 120, 120))
+		return
+	end
+	if egg.zone and not data.unlocked[egg.zone] then
+		ctx.Notify(player, "Unlock " .. Config.Zones[egg.zone].name .. " first!", Color3.fromRGB(255, 120, 120))
+		return
+	end
 	if data.coins < egg.price then
 		ctx.Notify(
 			player,
@@ -361,6 +369,9 @@ function PuffService.Init(context)
 			task.wait(1)
 			for player in placed do
 				local income = PuffService.IncomePerSecond(player)
+				if ctx.World.IsNight() then
+					income *= Config.NightIncomeMultiplier
+				end
 				player:SetAttribute("Income", income)
 				if income > 0 then
 					ctx.Data.AddCoins(player, income)

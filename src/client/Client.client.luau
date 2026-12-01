@@ -17,6 +17,9 @@ Hud.Start()
 -- 1. Prompts: owners see Hatch/Sell/Lock, everyone else sees Snatch.
 --    (The server still checks everything, this is only what you see.)
 ------------------------------------------------------------------
+local prompts = {} -- every "shared" prompt, refreshed when night starts or you unlock something
+local gates = {} -- world gates you can walk through once unlocked
+
 local function refreshPrompt(prompt: ProximityPrompt)
 	local audience = prompt:GetAttribute("Audience")
 	if audience == nil then
@@ -28,8 +31,23 @@ local function refreshPrompt(prompt: ProximityPrompt)
 		enabled = ownerId == player.UserId
 	elseif audience == "Others" then
 		enabled = ownerId ~= 0 and ownerId ~= player.UserId and not prompt:GetAttribute("Locked")
+	elseif audience == "Everyone" then
+		enabled = true
+		if prompt:GetAttribute("NightOnly") and not Workspace:GetAttribute("IsNight") then
+			enabled = false
+		end
+		local zoneId = prompt:GetAttribute("ZoneId")
+		if zoneId and player:GetAttribute("Unlocked_" .. zoneId) then
+			enabled = false
+		end
 	end
 	prompt.Enabled = enabled
+end
+
+local function refreshGate(gate: BasePart)
+	local open = player:GetAttribute("Unlocked_" .. gate:GetAttribute("ZoneGate")) == true
+	gate.CanCollide = not open -- only on your screen: your character can walk through
+	gate.Transparency = if open then 0.85 else 0
 end
 
 local function watch(instance: Instance)
@@ -38,6 +56,21 @@ local function watch(instance: Instance)
 		instance.AttributeChanged:Connect(function()
 			refreshPrompt(instance)
 		end)
+		if instance:GetAttribute("Audience") == "Everyone" then
+			table.insert(prompts, instance)
+		end
+	elseif instance:IsA("BasePart") and instance:GetAttribute("ZoneGate") then
+		table.insert(gates, instance)
+		refreshGate(instance)
+	end
+end
+
+local function refreshShared()
+	for _, prompt in prompts do
+		refreshPrompt(prompt)
+	end
+	for _, gate in gates do
+		refreshGate(gate)
 	end
 end
 
@@ -45,6 +78,12 @@ for _, descendant in Workspace:GetDescendants() do
 	watch(descendant)
 end
 Workspace.DescendantAdded:Connect(watch)
+Workspace:GetAttributeChangedSignal("IsNight"):Connect(refreshShared)
+player.AttributeChanged:Connect(function(name)
+	if string.sub(name, 1, 9) == "Unlocked_" then
+		refreshShared()
+	end
+end)
 
 ------------------------------------------------------------------
 -- 2. Pop-up messages from the server

@@ -123,6 +123,32 @@ function ProgressService.ClaimIndex(player: Player, eggId: any)
 	ctx.Notify(player, egg.name .. " Index complete! +" .. Format.Short(reward) .. " coins", GREEN)
 end
 
+------------------------------------------------------------------
+-- Worlds
+------------------------------------------------------------------
+function ProgressService.UnlockZone(player: Player, zoneId: any)
+	if type(zoneId) ~= "string" or tooFast(player) then
+		return
+	end
+	local zone = Config.Zones[zoneId]
+	local data = ctx.Data.Get(player)
+	if not zone or not data or data.unlocked[zoneId] then
+		return
+	end
+	if data.coins < zone.unlockCost then
+		ctx.Notify(
+			player,
+			"You need " .. Format.Short(zone.unlockCost - data.coins) .. " more coins to unlock " .. zone.name .. ".",
+			RED
+		)
+		return
+	end
+	ctx.Data.AddCoins(player, -zone.unlockCost)
+	data.unlocked[zoneId] = true
+	player:SetAttribute("Unlocked_" .. zoneId, true)
+	ctx.Notify(player, zone.name .. " unlocked! Walk through the gate.", GREEN)
+end
+
 -- Copies saved progress onto the Player so their screen can show it.
 function ProgressService.LoadPlayer(player: Player)
 	local data = ctx.Data.Get(player)
@@ -140,6 +166,9 @@ function ProgressService.LoadPlayer(player: Player)
 	end
 	for eggId in data.claimed do
 		player:SetAttribute("Claimed_" .. eggId, true)
+	end
+	for zoneId in data.unlocked do
+		player:SetAttribute("Unlocked_" .. zoneId, true)
 	end
 end
 

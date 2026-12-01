@@ -23,6 +23,7 @@ local function defaultData()
 		upgrades = {}, -- [upgradeId] = level
 		discovered = {}, -- [puffId] = true
 		claimed = {}, -- [eggId] = true once the Index reward was collected
+		unlocked = {}, -- [zoneId] = true once the world is unlocked
 	}
 end
 
@@ -81,7 +82,7 @@ function DataService.Load(player: Player)
 			data[key] = value
 		end
 	end
-	for _, key in { "puffs", "upgrades", "discovered", "claimed" } do
+	for _, key in { "puffs", "upgrades", "discovered", "claimed", "unlocked" } do
 		if type(data[key]) ~= "table" then
 			data[key] = {}
 		end

@@ -91,6 +91,70 @@ Config.Puffs = {
 		sparkle = Color3.fromRGB(255, 255, 150),
 		material = Enum.Material.Neon,
 	},
+
+	-- Ember Clouds world
+	Ash = {
+		name = "Ash Puff",
+		rarity = "Rare",
+		income = 25,
+		size = 3.4,
+		color = Color3.fromRGB(90, 85, 90),
+		sparkle = Color3.fromRGB(255, 140, 60),
+	},
+	Magma = {
+		name = "Magma Puff",
+		rarity = "Epic",
+		income = 80,
+		size = 3.8,
+		color = Color3.fromRGB(230, 90, 30),
+		sparkle = Color3.fromRGB(255, 200, 80),
+	},
+	Blaze = {
+		name = "Blaze Puff",
+		rarity = "Legendary",
+		income = 250,
+		size = 4.3,
+		color = Color3.fromRGB(255, 150, 40),
+		sparkle = Color3.fromRGB(255, 240, 120),
+		material = Enum.Material.Neon,
+	},
+	Inferno = {
+		name = "Inferno Puff",
+		rarity = "Mythic",
+		income = 900,
+		size = 4.8,
+		color = Color3.fromRGB(255, 60, 40),
+		sparkle = Color3.fromRGB(255, 220, 90),
+		material = Enum.Material.Neon,
+	},
+
+	-- Night only (Moon Egg)
+	Moon = {
+		name = "Moon Puff",
+		rarity = "Epic",
+		income = 60,
+		size = 3.8,
+		color = Color3.fromRGB(215, 225, 255),
+		sparkle = Color3.fromRGB(200, 220, 255),
+	},
+	Comet = {
+		name = "Comet Puff",
+		rarity = "Legendary",
+		income = 200,
+		size = 4.2,
+		color = Color3.fromRGB(80, 200, 255),
+		sparkle = Color3.fromRGB(255, 255, 255),
+		material = Enum.Material.Neon,
+	},
+	Nebula = {
+		name = "Nebula Puff",
+		rarity = "Mythic",
+		income = 700,
+		size = 4.7,
+		color = Color3.fromRGB(150, 70, 230),
+		sparkle = Color3.fromRGB(255, 150, 255),
+		material = Enum.Material.Neon,
+	},
 }
 
 -- Eggs you can hatch. odds are weights: bigger number = more likely.
@@ -116,7 +180,33 @@ Config.Eggs = {
 		color = Color3.fromRGB(255, 215, 90),
 		odds = { Bubble = 40, Storm = 40, Rainbow = 17, Golden = 3 },
 	},
+	{
+		id = "Moon",
+		name = "Moon Egg",
+		price = 12000,
+		color = Color3.fromRGB(220, 230, 255),
+		odds = { Moon = 80, Comet = 18, Nebula = 2 },
+		nightOnly = true, -- only at the middle hub, only at night
+	},
+	{
+		id = "Ember",
+		name = "Ember Egg",
+		price = 30000,
+		color = Color3.fromRGB(255, 110, 40),
+		odds = { Ash = 60, Magma = 30, Blaze = 9, Inferno = 1 },
+		zone = "Ember", -- only in the Ember Clouds world
+	},
 }
+
+-- Worlds you unlock with coins. Their eggs are hatched there, the Puffs go to your island.
+Config.Zones = {
+	Ember = { name = "Ember Clouds", unlockCost = 25000 },
+}
+
+-- Day and night
+Config.DaySeconds = 240
+Config.NightSeconds = 120
+Config.NightIncomeMultiplier = 2
 
 -- Upgrades sold in the Shop. Each level costs baseCost x growth^level.
 Config.Upgrades = {
@@ -145,6 +235,8 @@ Config.IndexRewards = {
 	Cloud = 500,
 	Sky = 15000,
 	Star = 250000,
+	Moon = 400000,
+	Ember = 1500000,
 }
 
 function Config.GetUpgrade(id: string)
