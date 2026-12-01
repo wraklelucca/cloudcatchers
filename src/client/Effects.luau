@@ -43,10 +43,11 @@ end
 
 ------------------------------------------------------------------
 -- Hatch animation
--- The egg drops in right in front of your camera, shakes harder and harder,
--- cracks open (the top flies off) and the Puff pops out. It all happens in
--- the 3D world, only on your screen, so particles, lights and neon glow
--- work, and it costs far less than drawing models in a ViewportFrame.
+-- The screen blinks to a little "hatch stage" high in the sky (only on your
+-- screen): the egg drops in, shakes harder and harder, cracks open (the top
+-- flies off) and the Puff pops out. Being in the 3D world means particles,
+-- lights and neon glow work, it costs far less than a ViewportFrame, and
+-- nothing on the map can get in front of the egg.
 -- One egg at a time: the server won't let you open the next one until this
 -- one has cracked. Click (or tap) to skip the reveal.
 ------------------------------------------------------------------
@@ -60,6 +61,25 @@ local SHAKE_BIG = 2.3 -- Legendary and up: longer, glowing build-up
 local REVEAL = 2.4
 local REVEAL_BIG = 3.4
 local EGG_DISTANCE = 6 -- studs in front of the camera
+local STAGE = CFrame.new(0, 4000, 0) -- far above the map, where nothing gets in the way
+
+-- A quick fade to black and back, to hide the camera jumping to the stage.
+local function blink(gui: Instance, swap: () -> ())
+	local cover = Instance.new("Frame")
+	cover.Size = UDim2.fromScale(1, 1)
+	cover.BackgroundColor3 = Color3.new(0, 0, 0)
+	cover.BackgroundTransparency = 1
+	cover.ZIndex = 10
+	cover.Parent = gui
+	local fadeIn = TweenService:Create(cover, TweenInfo.new(0.12), { BackgroundTransparency = 0 })
+	fadeIn:Play()
+	fadeIn.Completed:Wait()
+	swap()
+	TweenService:Create(cover, TweenInfo.new(0.2), { BackgroundTransparency = 1 }):Play()
+	task.delay(0.25, function()
+		cover:Destroy()
+	end)
+end
 local WHITE = Color3.new(1, 1, 1)
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
@@ -115,6 +135,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 	local openAt = DROP + shakeTime
 
 	local camera = Workspace.CurrentCamera
+	local camFrame = STAGE * CFrame.new(0, 0.2, EGG_DISTANCE)
 	local folder = Instance.new("Folder")
 	folder.Name = "HatchFx"
 	folder.Parent = camera
@@ -125,12 +146,17 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 	gui.Parent = screen
 
 	-- A dark curtain behind the egg, and light rays spinning behind it
-	local backdrop = fxPart(folder, {
+	fxPart(folder, {
 		Name = "Backdrop",
-		Size = Vector3.new(140, 90, 0.2),
-		Color = Color3.fromRGB(8, 10, 28),
-		Transparency = 1,
+		Size = Vector3.new(80, 50, 0.2),
+		Color = Color3.fromRGB(18, 22, 52),
+		CFrame = camFrame * CFrame.new(0, 0, -(EGG_DISTANCE + 8)),
 	})
+	-- Soft light from the camera, so the egg looks good by day and by night
+	local fill = Instance.new("PointLight")
+	fill.Range = 24
+	fill.Brightness = 1.6
+	fill.Parent = fxPart(folder, { Name = "Fill", Size = Vector3.one, Transparency = 1, CFrame = camFrame })
 	local rayCount = if big then 12 else 7
 	local rays = {}
 	for i = 1, rayCount do
@@ -265,6 +291,15 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 	local fitScale = puff:GetScale() * (2.4 * sizeInfo.scale ^ 0.6) / math.max(extents.X, extents.Y, extents.Z)
 	local puffShown = false
 
+	-- Blink over to the stage
+	local previousType = camera.CameraType
+	local previousFov = camera.FieldOfView
+	blink(gui, function()
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.FieldOfView = 70
+		camera.CFrame = camFrame
+	end)
+
 	local spinStart = os.clock()
 	local start = os.clock()
 	local opened = false
@@ -274,11 +309,10 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 
 	local connection = RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock() - start
-		local cam = camera.CFrame
+		camera.CFrame = camFrame
+		local cam = camFrame
 		local base = cam * CFrame.new(0, -0.2, -EGG_DISTANCE)
-		backdrop.CFrame = cam * CFrame.new(0, 0, -(EGG_DISTANCE + 6))
 		local fadeIn = math.min(t / DROP, 1)
-		backdrop.Transparency = 1 - 0.55 * fadeIn
 		local spin = (os.clock() - spinStart) * (if big then 0.9 else 0.5)
 		for i, ray in rays do
 			ray.CFrame = cam
@@ -377,7 +411,7 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 	end
 	if starRain then
 		starRain.Rate = 35
-		starRain.Parent.CFrame = camera.CFrame * CFrame.new(0, 5, -EGG_DISTANCE - 1)
+		starRain.Parent.CFrame = camFrame * CFrame.new(0, 5, -EGG_DISTANCE - 1)
 	end
 	if not puffShown then
 		puffShown = true
@@ -475,7 +509,6 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 	if starRain then
 		starRain.Rate = 0
 	end
-	TweenService:Create(backdrop, TweenInfo.new(0.25), { Transparency = 1 }):Play()
 	for _, d in gui:GetDescendants() do
 		if d:IsA("TextLabel") then
 			TweenService:Create(d, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
@@ -489,9 +522,14 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean, size: st
 		puff:ScaleTo(math.max(fitScale * (1 - (os.clock() - shrinkStart) / 0.25), fitScale * 0.02))
 		task.wait()
 	end
-	connection:Disconnect()
-	folder:Destroy()
-	gui:Destroy()
+	-- And blink back to the world
+	blink(screen, function()
+		connection:Disconnect()
+		folder:Destroy()
+		gui:Destroy()
+		camera.FieldOfView = previousFov
+		camera.CameraType = if previousType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else previousType
+	end)
 end
 
 local function runQueue()
@@ -507,6 +545,7 @@ local function runQueue()
 			local leftover = Workspace.CurrentCamera:FindFirstChild("HatchFx")
 			if leftover then
 				leftover:Destroy()
+				Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 			end
 			local leftoverGui = screen:FindFirstChild("HatchGui")
 			if leftoverGui then
