@@ -381,7 +381,7 @@ def _run():
     over(img, WHITE, np.clip((-bark - 0.75) * 0.8, 0, 0.15))
     for _ in range(6):
         cx, cy = rng.uniform(0, W), rng.uniform(0.2, 0.8) * W * 2
-        stamp(img, cx, cy, disc(5) - disc(3) * 0.6, (0.2, 0.1, 0.03), 0.5)
+        stamp(img, cx, cy, disc(5) - np.pad(disc(3), 2) * 0.6, (0.2, 0.1, 0.03), 0.5)
     textured(trunk, save("TrunkTex", img))
 
     # ================= PuffBody =================

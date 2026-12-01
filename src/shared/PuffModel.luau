@@ -44,8 +44,9 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 		body = template:Clone()
 		body.Size = MESH_SIZE * m
 		body.PivotOffset = CFrame.new() -- the importer can leave a turned pivot
-		if silhouette then
-			-- No fluffy texture on the black "not found yet" shapes
+		if silhouette or material ~= Enum.Material.SmoothPlastic then
+			-- No fluffy texture on the black "not found yet" shapes, and
+			-- glowing Puffs keep their glassy look
 			(body :: MeshPart).TextureID = ""
 			local look = body:FindFirstChildOfClass("SurfaceAppearance")
 			if look then
@@ -434,6 +435,15 @@ local function sparkles(body: BasePart, color: ColorSequence, rate: number, size
 	return emitter
 end
 
+-- The fluffy texture hides special materials (Foil, Glass), so those
+-- Puffs drop it.
+local function dropTexture(part: BasePart)
+	local look = part:FindFirstChildOfClass("SurfaceAppearance")
+	if look then
+		look:Destroy()
+	end
+end
+
 -- Gives a Puff its size and mutation: scales it and changes its look.
 function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 	local body = model.PrimaryPart
@@ -461,6 +471,7 @@ function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 		for _, part in mains do
 			part.Color = part.Color:Lerp(mutationInfo.color, 0.75)
 			part.Material = Enum.Material.Foil
+			dropTexture(part)
 			part.Reflectance = 0.15
 		end
 		sparkles(body, ColorSequence.new(Color3.fromRGB(255, 240, 150), mutationInfo.color), 8, s * 0.3)
@@ -468,6 +479,7 @@ function PuffModel.Decorate(model: Model, size: string?, mutation: string?)
 		for _, part in mains do
 			part.Color = Color3.fromRGB(190, 245, 255)
 			part.Material = Enum.Material.Glass
+			dropTexture(part)
 			part.Reflectance = 0.35
 			part.Transparency = 0.1
 		end
