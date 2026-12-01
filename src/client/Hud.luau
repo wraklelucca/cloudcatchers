@@ -821,7 +821,7 @@ end
 local menu = new("Frame", {
 	Name = "Menu",
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 16, 0.42, 0),
+	Position = UDim2.new(0, 16, 0.53, 0),
 	Size = UDim2.fromOffset(220, 270),
 	BackgroundTransparency = 1,
 	Parent = screen,
