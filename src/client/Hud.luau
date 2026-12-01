@@ -67,7 +67,23 @@ local function button(props, onClick)
 	props.TextScaled = true
 	props.AutoButtonColor = true
 	local b = new("TextButton", props, { corner(12) })
-	new("UIStroke", { Color = Color3.fromRGB(20, 20, 40), Thickness = 2, Parent = b })
+	-- Thick dark outline around the button, and a glossy shine
+	new("UIStroke", {
+		Color = Color3.fromRGB(15, 15, 30),
+		Thickness = 4,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = b,
+	})
+	new("UIStroke", { Color = Color3.fromRGB(15, 15, 30), Thickness = 2.5, Parent = b })
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 235)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 170, 170)),
+		}),
+		Parent = b,
+	})
 	new("UIPadding", {
 		PaddingTop = UDim.new(0, 6),
 		PaddingBottom = UDim.new(0, 6),
@@ -118,21 +134,26 @@ local stats = new("Frame", {
 })
 fitScale(new("UIScale", { Parent = stats }))
 
+local BIG_FONT = Enum.Font.LuckiestGuy
+text({ Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(46, 46), Text = "👟", Parent = stats })
 local speedLabel = text({
 	Name = "Speed",
-	Position = UDim2.fromOffset(0, 0),
-	Size = UDim2.fromOffset(360, 40),
+	Position = UDim2.fromOffset(54, 2),
+	Size = UDim2.fromOffset(300, 44),
+	Font = BIG_FONT,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(255, 120, 230),
+	TextColor3 = Color3.fromRGB(255, 90, 230),
 	Text = "",
 	Parent = stats,
 })
+text({ Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(56, 56), Text = "💰", Parent = stats })
 local coinsLabel = text({
 	Name = "Coins",
-	Position = UDim2.fromOffset(0, 42),
-	Size = UDim2.fromOffset(360, 66),
+	Position = UDim2.fromOffset(62, 48),
+	Size = UDim2.fromOffset(300, 62),
+	Font = BIG_FONT,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(255, 225, 70),
+	TextColor3 = Color3.fromRGB(120, 255, 90),
 	Text = "",
 	Parent = stats,
 })
@@ -156,7 +177,7 @@ local displayedCoins = 0
 local function refreshStats()
 	local speedLevel = player:GetAttribute("Upgrade_Speed") or 0
 	local walkSpeed = Config.NormalWalkSpeed + speedLevel * Config.GetUpgrade("Speed").perLevel
-	speedLabel.Text = "Speed " .. walkSpeed
+	speedLabel.Text = tostring(walkSpeed) .. if player:GetAttribute("Sprinting") then "  RUN!" else ""
 	incomeLabel.Text = "+" .. Format.Short(player:GetAttribute("Income") or 0) .. " coins/s"
 end
 
@@ -174,7 +195,7 @@ task.spawn(function()
 				displayedCoins -= step
 			end
 		end
-		coinsLabel.Text = Format.Short(displayedCoins) .. " coins"
+		coinsLabel.Text = Format.Short(displayedCoins)
 		task.wait(0.05)
 	end
 end)
@@ -205,10 +226,10 @@ task.spawn(function()
 			local left = math.max(0, math.floor(endsAt - Workspace:GetServerTimeNow()))
 			local time = string.format("%d:%02d", left // 60, left % 60)
 			if Workspace:GetAttribute("IsNight") then
-				clockLabel.Text = "Night: 2x coins! " .. time
+				clockLabel.Text = "🌙 2x coins! " .. time
 				clockLabel.TextColor3 = Color3.fromRGB(190, 170, 255)
 			else
-				clockLabel.Text = "Night in " .. time
+				clockLabel.Text = "☀️ Night in " .. time
 				clockLabel.TextColor3 = Color3.fromRGB(255, 230, 140)
 			end
 		end
@@ -592,21 +613,52 @@ local menu = new("Frame", {
 }, { new("UIListLayout", { Padding = UDim.new(0, 12) }) })
 fitScale(new("UIScale", { Parent = menu }))
 
-local menuButtons = {
-	{ title = "Shop", color = Color3.fromRGB(70, 200, 90) },
-	{ title = "Puff Index", color = Color3.fromRGB(70, 160, 255) },
-	{ title = "Eggs", color = Color3.fromRGB(255, 150, 60) },
-}
-for _, entry in menuButtons do
+local function openFromMenu(title: string)
+	toggleWindow(title)
+	refreshShop()
+	refreshIndex()
+end
+
+for _, entry in
+	{
+		{ title = "Shop", label = "🛒 Shop", color = Color3.fromRGB(240, 60, 70) },
+		{ title = "Puff Index", label = "📖 Index", color = Color3.fromRGB(60, 170, 255) },
+	}
+do
 	button({
-		Size = UDim2.fromOffset(220, 72),
+		Size = UDim2.fromOffset(220, 74),
 		BackgroundColor3 = entry.color,
-		Text = entry.title,
+		Font = Enum.Font.LuckiestGuy,
+		Text = entry.label,
 		Parent = menu,
 	}, function()
-		toggleWindow(entry.title)
-		refreshShop()
-		refreshIndex()
+		openFromMenu(entry.title)
+	end)
+end
+
+-- Square icon buttons on the right side
+local side = new("Frame", {
+	Name = "Side",
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -16, 0.5, 0),
+	Size = UDim2.fromOffset(90, 200),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, { new("UIListLayout", { Padding = UDim.new(0, 14) }) })
+fitScale(new("UIScale", { Parent = side }))
+for _, entry in
+	{
+		{ title = "Eggs", label = "🥚", color = Color3.fromRGB(240, 60, 70) },
+		{ title = "Puff Index", label = "🐾", color = Color3.fromRGB(255, 140, 50) },
+	}
+do
+	button({
+		Size = UDim2.fromOffset(86, 86),
+		BackgroundColor3 = entry.color,
+		Text = entry.label,
+		Parent = side,
+	}, function()
+		openFromMenu(entry.title)
 	end)
 end
 
