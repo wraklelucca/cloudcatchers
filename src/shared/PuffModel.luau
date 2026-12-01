@@ -9,6 +9,12 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local PuffModel = {}
 
 local BLACK = Color3.fromRGB(25, 25, 35)
+
+-- The cloud body made in Blender lives in ReplicatedStorage.PuffMeshes.Body.
+-- MESH_SIZE is its size at scale 1. If it is missing, Puffs fall back to
+-- the old body made of balls.
+local MESH_SIZE = Vector3.new(2, 1.184, 1.24)
+local MESH_SCALE = 0.8 -- times the Puff's size
 local GOLD = Color3.fromRGB(255, 205, 60)
 
 local function weld(base: BasePart, part: BasePart)
@@ -30,17 +36,28 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 	model.Name = info.name
 	model:SetAttribute("PuffId", id)
 
-	local body = Instance.new("Part")
+	local meshFolder = ReplicatedStorage:FindFirstChild("PuffMeshes")
+	local template = meshFolder and meshFolder:FindFirstChild("Body")
+	local m = s * MESH_SCALE
+	local body: BasePart
+	if template and template:IsA("MeshPart") then
+		body = template:Clone()
+		body.Size = MESH_SIZE * m
+	else
+		template = nil
+		local ballBody = Instance.new("Part")
+		ballBody.Shape = Enum.PartType.Ball
+		ballBody.Size = Vector3.one * s
+		body = ballBody
+	end
 	body.Name = "Body"
-	body.Shape = Enum.PartType.Ball
-	body.Size = Vector3.one * s
 	body.Color = mainColor
 	body.Material = material
 	body.Anchored = true
 	body.CanCollide = false
 	body.Massless = true
-	body.TopSurface = Enum.SurfaceType.Smooth
-	body.BottomSurface = Enum.SurfaceType.Smooth
+	body.CFrame = CFrame.new()
+	body:SetAttribute("Main", true)
 	body.Parent = model
 	model.PrimaryPart = body
 
@@ -66,6 +83,9 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.CFrame = body.CFrame * offset
+		if color == mainColor and not silhouette then
+			part:SetAttribute("Main", true)
+		end
 		weld(body, part)
 		part.Parent = model
 		return part
@@ -80,20 +100,43 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 		return add(name, Enum.PartType.Cylinder, size, color, offset, mat)
 	end
 
-	-- Cloud-shaped body: fluffy side and bottom bumps
-	ball("FluffLeft", s * 0.62, mainColor, CFrame.new(-s * 0.45, -s * 0.18, 0.05), material)
-	ball("FluffRight", s * 0.62, mainColor, CFrame.new(s * 0.45, -s * 0.18, 0.05), material)
-	ball("FluffBack", s * 0.6, mainColor, CFrame.new(0, -s * 0.12, s * 0.3), material)
+	if template then
+		-- The Blender body already is a cloud. Its face sits a bit low and
+		-- these spots were measured on the mesh surface.
+		if not silhouette then
+			for _, side in { -1, 1 } do
+				ball("Eye", m * 0.2, BLACK, CFrame.new(side * m * 0.17, -m * 0.03, -m * 0.55))
+				ball(
+					"Shine",
+					m * 0.07,
+					Color3.new(1, 1, 1),
+					CFrame.new(side * m * 0.17 + m * 0.03, m * 0.01, -m * 0.63)
+				)
+				ball(
+					"Cheek",
+					m * 0.15,
+					Color3.fromRGB(255, 140, 165),
+					CFrame.new(side * m * 0.33, -m * 0.13, -m * 0.42)
+				)
+			end
+			block("Mouth", Vector3.new(m * 0.14, m * 0.045, m * 0.05), BLACK, CFrame.new(0, -m * 0.15, -m * 0.6))
+		end
+	else
+		-- Cloud-shaped body: fluffy side and bottom bumps
+		ball("FluffLeft", s * 0.62, mainColor, CFrame.new(-s * 0.45, -s * 0.18, 0.05), material)
+		ball("FluffRight", s * 0.62, mainColor, CFrame.new(s * 0.45, -s * 0.18, 0.05), material)
+		ball("FluffBack", s * 0.6, mainColor, CFrame.new(0, -s * 0.12, s * 0.3), material)
 
-	-- Face (front is -Z)
-	if not silhouette then
-		ball("EyeLeft", s * 0.17, BLACK, CFrame.new(-s * 0.17, s * 0.08, -s * 0.45))
-		ball("EyeRight", s * 0.17, BLACK, CFrame.new(s * 0.17, s * 0.08, -s * 0.45))
-		ball("ShineLeft", s * 0.06, Color3.new(1, 1, 1), CFrame.new(-s * 0.14, s * 0.13, -s * 0.53))
-		ball("ShineRight", s * 0.06, Color3.new(1, 1, 1), CFrame.new(s * 0.2, s * 0.13, -s * 0.53))
-		ball("CheekLeft", s * 0.13, Color3.fromRGB(255, 140, 165), CFrame.new(-s * 0.3, -s * 0.06, -s * 0.4))
-		ball("CheekRight", s * 0.13, Color3.fromRGB(255, 140, 165), CFrame.new(s * 0.3, -s * 0.06, -s * 0.4))
-		block("Mouth", Vector3.new(s * 0.12, s * 0.04, s * 0.04), BLACK, CFrame.new(0, -s * 0.08, -s * 0.49))
+		-- Face (front is -Z)
+		if not silhouette then
+			ball("EyeLeft", s * 0.17, BLACK, CFrame.new(-s * 0.17, s * 0.08, -s * 0.45))
+			ball("EyeRight", s * 0.17, BLACK, CFrame.new(s * 0.17, s * 0.08, -s * 0.45))
+			ball("ShineLeft", s * 0.06, Color3.new(1, 1, 1), CFrame.new(-s * 0.14, s * 0.13, -s * 0.53))
+			ball("ShineRight", s * 0.06, Color3.new(1, 1, 1), CFrame.new(s * 0.2, s * 0.13, -s * 0.53))
+			ball("CheekLeft", s * 0.13, Color3.fromRGB(255, 140, 165), CFrame.new(-s * 0.3, -s * 0.06, -s * 0.4))
+			ball("CheekRight", s * 0.13, Color3.fromRGB(255, 140, 165), CFrame.new(s * 0.3, -s * 0.06, -s * 0.4))
+			block("Mouth", Vector3.new(s * 0.12, s * 0.04, s * 0.04), BLACK, CFrame.new(0, -s * 0.08, -s * 0.49))
+		end
 	end
 
 	local traits = {}
@@ -260,6 +303,64 @@ function PuffModel.Build(id: string, silhouette: boolean?)
 			light.Range = s * 3
 			light.Brightness = 1.5
 			light.Parent = body
+		end
+
+		-- The rarer the Puff, the fancier it looks.
+		local rank = table.find(Config.RarityOrder, info.rarity) or 1
+		local rarityColor = Config.RarityColors[info.rarity]
+		model:SetAttribute("Rank", rank)
+		if rank >= 4 then
+			-- Epic and up: a soft glowing aura
+			local aura = Instance.new("ParticleEmitter")
+			aura.Name = "Aura"
+			aura.Color = ColorSequence.new(rarityColor)
+			aura.LightEmission = 0.8
+			aura.Rate = if rank >= 6 then 6 else 3
+			aura.Lifetime = NumberRange.new(1, 1.5)
+			aura.Speed = NumberRange.new(0)
+			aura.LockedToPart = true
+			aura.ZOffset = -1
+			aura.Size = NumberSequence.new(s * 1.1, s * 1.8)
+			aura.Transparency = NumberSequence.new(0.75, 1)
+			aura.Parent = body
+		end
+		if rank >= 5 then
+			-- Legendary and up: sparkles that circle around it
+			local count = rank - 3
+			for i = 1, count do
+				local orbit = Instance.new("Attachment")
+				orbit.Name = "Orbit"
+				orbit:SetAttribute("Index", i)
+				orbit:SetAttribute("Count", count)
+				local a = i / count * math.pi * 2
+				orbit.Position = Vector3.new(math.cos(a) * s * 0.95, 0, math.sin(a) * s * 0.95)
+				local trail = Instance.new("ParticleEmitter")
+				trail.Color = ColorSequence.new(if rank == 7 then Color3.new(1, 1, 1) else rarityColor)
+				trail.LightEmission = 1
+				trail.Rate = 30
+				trail.Lifetime = NumberRange.new(0.5, 0.7)
+				trail.Speed = NumberRange.new(0)
+				trail.Size = NumberSequence.new(s * 0.14, 0)
+				trail.Parent = orbit
+				orbit.Parent = body
+			end
+		end
+		if rank == 6 then
+			model:SetAttribute("Rainbow", true)
+		elseif rank == 7 then
+			model:SetAttribute("Shimmer", true)
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Name = "SecretSmoke"
+			smoke.Color = ColorSequence.new(Color3.fromRGB(120, 40, 200), Color3.fromRGB(20, 0, 40))
+			smoke.LightEmission = 0.3
+			smoke.Rate = 6
+			smoke.Lifetime = NumberRange.new(1.2, 2)
+			smoke.Speed = NumberRange.new(0.5, 1.5)
+			smoke.SpreadAngle = Vector2.new(180, 180)
+			smoke.Size = NumberSequence.new(s * 0.5, s * 1.2)
+			smoke.Transparency = NumberSequence.new(0.5, 1)
+			smoke.ZOffset = -2
+			smoke.Parent = body
 		end
 	end
 

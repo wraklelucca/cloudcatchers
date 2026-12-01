@@ -443,8 +443,8 @@ Config.Eggs = {
 }
 
 -- How likely each of an egg's 5 Puffs is, and how much better each one earns.
-Config.SlotOdds = { 55, 28, 12, 4.5, 0.5 }
-Config.SlotIncome = { 1, 3, 9, 30, 120 }
+Config.SlotOdds = { 58, 28, 10.5, 3.2, 0.3 }
+Config.SlotIncome = { 1, 3, 10, 40, 200 }
 
 Config.StarterPuff = "Fluff"
 

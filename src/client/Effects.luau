@@ -67,6 +67,9 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 	local egg = Config.GetEgg(eggId)
 	local info = Config.Puffs[puffId]
 	local rarityColor = Config.RarityColors[info.rarity]
+	local rank = table.find(Config.RarityOrder, info.rarity) or 1
+	local big = rank >= 5 -- Legendary, Mythic and Secret get the big show
+	local rayCount = if big then 12 else 6
 
 	local dim = Instance.new("Frame")
 	dim.Size = UDim2.fromScale(1, 1)
@@ -92,12 +95,12 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 	rays.Size = UDim2.fromScale(1.2, 1.2)
 	rays.BackgroundTransparency = 1
 	rays.Parent = stage
-	for i = 0, 5 do
+	for i = 0, rayCount - 1 do
 		local ray = Instance.new("Frame")
 		ray.AnchorPoint = Vector2.new(0.5, 0.5)
 		ray.Position = UDim2.fromScale(0.5, 0.5)
 		ray.Size = UDim2.fromScale(0.12, 1)
-		ray.Rotation = i * 30
+		ray.Rotation = i * 180 / rayCount
 		ray.BorderSizePixel = 0
 		ray.BackgroundColor3 = egg.color
 		ray.BackgroundTransparency = 0.7
@@ -131,21 +134,33 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 		Parent = stage,
 	})
 
-	-- Shake, faster and faster
+	-- Shake, faster and faster. Rare Puffs make the egg shake longer and
+	-- start glowing in the rarity's color, so you know something good is coming.
+	local shakeTime = if big then 2.9 else 1.8
 	local start = os.clock()
 	local connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - start
-		rays.Rotation += 0.6
-		local strength = math.min(t / 1.6, 1)
+		rays.Rotation += if big then 1.2 else 0.6
+		local strength = math.min(t / (shakeTime - 0.2), 1)
 		local wobble = math.sin(t * (10 + t * 18)) * 0.35 * strength
 		eggModel:PivotTo(CFrame.Angles(0, t * 0.8, wobble))
+		if big and t > 1.4 then
+			local glow = math.min((t - 1.4) / 1.2, 1)
+			eggPart.Color = egg.color:Lerp(rarityColor, glow)
+			eggPart.Material = Enum.Material.Neon
+			for _, ray in rays:GetChildren() do
+				ray.BackgroundColor3 = rarityColor
+			end
+			stage.Position = UDim2.new(0.5, math.random(-4, 4) * glow, 0.45, math.random(-4, 4) * glow)
+		end
 	end)
-	task.wait(1.8)
+	task.wait(shakeTime)
+	stage.Position = UDim2.fromScale(0.5, 0.45)
 
 	-- Flash!
 	local flash = Instance.new("Frame")
 	flash.Size = UDim2.fromScale(1, 1)
-	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundColor3 = if big then rarityColor:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.new(1, 1, 1)
 	flash.BackgroundTransparency = 0
 	flash.ZIndex = 5
 	flash.Parent = screen
@@ -190,14 +205,65 @@ local function playHatch(eggId: string, puffId: string, isNew: boolean)
 		local _ = newTag
 	end
 
+	if big then
+		-- Huge rarity banner that punches in
+		local banner = label({
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, -0.02),
+			Size = UDim2.fromScale(2.4, 0.4),
+			Rotation = -6,
+			Text = string.upper(info.rarity) .. string.rep("!", rank - 4),
+			TextColor3 = rarityColor,
+			Parent = stage,
+		})
+		local scale = Instance.new("UIScale")
+		scale.Scale = 3
+		scale.Parent = banner
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 0.5 }):Play()
+		-- Confetti rain
+		for _ = 1, 30 + (rank - 5) * 20 do
+			local bit = Instance.new("Frame")
+			bit.BorderSizePixel = 0
+			bit.Size = UDim2.fromOffset(math.random(8, 16), math.random(12, 22))
+			bit.Position = UDim2.fromScale(math.random(), -0.05 - math.random() * 0.3)
+			bit.Rotation = math.random(0, 360)
+			bit.BackgroundColor3 = if rank == 6
+				then Color3.fromHSV(math.random(), 0.6, 1)
+				else rarityColor:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
+			bit.ZIndex = 4
+			bit.Parent = dim
+			TweenService
+				:Create(bit, TweenInfo.new(1.6 + math.random() * 1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Position = UDim2.fromScale(bit.Position.X.Scale + (math.random() - 0.5) * 0.2, 1.1),
+					Rotation = bit.Rotation + math.random(-360, 360),
+				})
+				:Play()
+		end
+	end
+
 	local spinStart = os.clock()
 	connection:Disconnect()
 	connection = RunService.RenderStepped:Connect(function()
-		rays.Rotation += 0.6
-		puff:PivotTo(CFrame.Angles(0, math.sin((os.clock() - spinStart) * 1.5) * 0.6, 0))
+		local t = os.clock() - spinStart
+		rays.Rotation += if big then 1.2 else 0.6
+		if rank == 6 then
+			for i, ray in rays:GetChildren() do
+				ray.BackgroundColor3 = Color3.fromHSV((t * 0.4 + i / rayCount) % 1, 0.6, 1)
+			end
+		end
+		if big then
+			puff:PivotTo(CFrame.new(0, math.sin(t * 2) * 0.3, 0) * CFrame.Angles(0, t * 1.4, 0))
+			if t < 0.5 then
+				stage.Position = UDim2.new(0.5, math.random(-8, 8), 0.45, math.random(-8, 8))
+			else
+				stage.Position = UDim2.fromScale(0.5, 0.45)
+			end
+		else
+			puff:PivotTo(CFrame.Angles(0, math.sin(t * 1.5) * 0.6, 0))
+		end
 	end)
 
-	task.wait(2.2)
+	task.wait(if big then 3.4 else 2.2)
 	connection:Disconnect()
 	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 	for _, d in dim:GetDescendants() do

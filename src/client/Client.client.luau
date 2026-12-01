@@ -213,7 +213,7 @@ remotes:WaitForChild("Notify").OnClientEvent:Connect(showMessage)
 ------------------------------------------------------------------
 -- 3. Puffs bob up and down (only on your screen, so it costs no network)
 ------------------------------------------------------------------
-local bobbing = {} -- [Model] = { base = CFrame, phase = number }
+local bobbing = {} -- [Model] = { base, phase, rank, orbits, main, colors }
 
 local function trackPuff(instance: Instance)
 	if
@@ -224,7 +224,28 @@ local function trackPuff(instance: Instance)
 	then
 		local body = instance:WaitForChild("Body", 5)
 		if body and body:IsA("BasePart") and body.Anchored then
-			bobbing[instance] = { base = instance:GetPivot(), phase = math.random() * math.pi * 2 }
+			local orbits = {}
+			local main = {}
+			local colors = {}
+			for _, d in instance:GetDescendants() do
+				if d:IsA("Attachment") and d.Name == "Orbit" then
+					table.insert(orbits, d)
+				elseif d:IsA("BasePart") and d:GetAttribute("Main") then
+					table.insert(main, d)
+					colors[d] = d.Color
+				end
+			end
+			bobbing[instance] = {
+				base = instance:GetPivot(),
+				phase = math.random() * math.pi * 2,
+				rank = instance:GetAttribute("Rank") or 1,
+				orbits = orbits,
+				main = main,
+				colors = colors,
+				rainbow = instance:GetAttribute("Rainbow"),
+				shimmer = instance:GetAttribute("Shimmer"),
+				size = body.Size.Y,
+			}
 		end
 	end
 end
@@ -237,15 +258,53 @@ world.DescendantAdded:Connect(function(instance)
 	task.spawn(trackPuff, instance)
 end)
 
+local WHITE = Color3.new(1, 1, 1)
+
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
 	for model, info in bobbing do
 		if model.Parent and model.Parent.Name == "Puffs" then
-			-- Little hops with a happy wiggle, and a lean as they land
-			local hop = math.abs(math.sin(t * 2.6 + info.phase))
-			local wiggle = math.sin(t * 1.3 + info.phase) * 0.35
-			local lean = math.cos(t * 5.2 + info.phase * 2) * 0.08
-			model:PivotTo(info.base * CFrame.new(0, hop * 1.1, 0) * CFrame.Angles(lean, wiggle, 0))
+			local p = info.phase
+			local motion
+			if info.rank >= 6 then
+				-- Mythic and Secret: float high and turn slowly like royalty
+				motion = CFrame.new(0, 1 + math.sin(t * 1.6 + p) * 0.6, 0)
+					* CFrame.Angles(math.sin(t * 2.1 + p) * 0.06, t * 0.9 + p, 0)
+			elseif info.rank == 5 then
+				-- Legendary: big bouncy hops with a twirl at the top
+				local hop = math.abs(math.sin(t * 2.2 + p))
+				local twirl = (math.sin(t * 1.1 + p) * 0.5 + 0.5) * math.pi * 2 * hop * 0.25
+				motion = CFrame.new(0, hop * 1.8, 0) * CFrame.Angles(0, twirl + math.sin(t + p) * 0.4, 0)
+			else
+				-- Little hops with a happy wiggle, and a lean as they land
+				local hop = math.abs(math.sin(t * 2.6 + p))
+				local wiggle = math.sin(t * 1.3 + p) * 0.35
+				local lean = math.cos(t * 5.2 + p * 2) * 0.08
+				motion = CFrame.new(0, hop * 1.1, 0) * CFrame.Angles(lean, wiggle, 0)
+			end
+			model:PivotTo(info.base * motion)
+
+			-- Sparkles circling around Legendary and up
+			local count = #info.orbits
+			if count > 0 then
+				local radius = info.size * 1.25
+				for i, orbit in info.orbits do
+					local a = t * 2.4 + i / count * math.pi * 2
+					orbit.Position =
+						Vector3.new(math.cos(a) * radius, math.sin(t * 3 + i) * info.size * 0.35, math.sin(a) * radius)
+				end
+			end
+			if info.rainbow then
+				local color = Color3.fromHSV((t * 0.12 + p) % 1, 0.45, 1)
+				for _, part in info.main do
+					part.Color = color
+				end
+			elseif info.shimmer then
+				local glow = (math.sin(t * 3 + p) * 0.5 + 0.5) * 0.6
+				for _, part in info.main do
+					part.Color = info.colors[part]:Lerp(WHITE, glow)
+				end
+			end
 		else
 			bobbing[model] = nil
 		end
