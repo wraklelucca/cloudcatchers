@@ -29,6 +29,10 @@ Hold **Shift** to run (phones get a Run button).
 
 The whole world is built by scripts when the game starts, so the place looks empty in edit mode. That's normal.
 
+The Puffs' cloud body is a 3D model made in Blender. It lives in **ReplicatedStorage > PuffMeshes > Body** inside the saved place. If it's missing (for example in a fresh `CloudSnatchers.rbxlx`), Puffs use the older body made of balls.
+
+**Rarity:** Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret. Epic and up glow, Legendary and up have sparkles circling them and a big hatch show, Mythic shifts through rainbow colors, Secret shimmers in purple smoke.
+
 ### Saving progress
 
 Saving uses DataStores. It only works after you publish the game (**File > Publish to Roblox**) and turn on **Game Settings > Security > Enable Studio Access to API Services**. Until then the game works but shows "Progress won't save".
